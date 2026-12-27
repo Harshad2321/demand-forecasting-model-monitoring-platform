@@ -1,0 +1,13 @@
+*.zip
+.env*
+.venv/
+*.sqlite*
+*.npz
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+runtime/
+*.log
+*.tmp
+*.part
