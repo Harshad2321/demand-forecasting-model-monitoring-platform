@@ -25,7 +25,13 @@ with tempfile.TemporaryDirectory() as tmp:
             "--log-level",
             "warning",
         ],
-        env={**os.environ, "TALLY_KEY": key, "LEDGER_HOME": tmp},
+        env={
+            **os.environ,
+            "TALLY_TRAIN_KEY": "",
+            "TALLY_APPROVE_KEY": "",
+            "TALLY_KEY": key,
+            "LEDGER_HOME": tmp,
+        },
     )
     try:
         for _ in range(80):
@@ -39,6 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
             errors = []
             for w, h in [(1440, 1000), (390, 844)]:
                 p = browser.new_page(viewport={"width": w, "height": h})
+                p.set_default_timeout(7500)
                 p.on("pageerror", lambda error: errors.append(str(error)))
                 p.goto("http://127.0.0.1:8796")
                 p.wait_for_selector(".plot svg", timeout=6000)
@@ -64,6 +71,58 @@ with tempfile.TemporaryDirectory() as tmp:
                     p.screenshot(path=path, full_page=w < 500 or i != 0)
                     print(w, slug)
                 p.locator("nav button").first.click()
+                p.locator(".watchlist button").first.click()
+                p.locator("#quantity").fill("372")
+                p.locator("#reason").select_option("Case pack rounding")
+                p.screenshot(path=f"docs/review{'-mobile' if w < 500 else ''}.png")
+                p.get_by_text("Save review", exact=True).click()
+                p.get_by_text("Review replenishment", exact=True).click()
+                p.get_by_text("Reviewed", exact=True).click()
+                assert p.locator(".ledger tbody tr").count() == 1
+                p.get_by_text("With draft", exact=True).click()
+                p.locator("#draftImpact").wait_for()
+                assert "USD vs proposal" in p.locator("#draftImpact").inner_text()
+                with p.expect_download() as exported:
+                    p.get_by_text("Export draft", exact=True).click()
+                assert (
+                    ",372,Reviewed,Case pack rounding"
+                    in Path(exported.value.path()).read_text()
+                )
+                p.locator(".ledger .approved").click()
+                p.get_by_text("Undo review", exact=True).click()
+                p.get_by_text("No matching proposals", exact=False).wait_for()
+                assert "0 USD vs proposal" in p.locator("#draftImpact").inner_text()
+                p.get_by_text("At issue", exact=True).click()
+                p.get_by_text("Cycle outcomes are hidden", exact=False).wait_for()
+                p.locator("nav button").first.click()
+                p.locator(".replay input").wait_for()
+                p.get_by_text("Day 0 / 28", exact=False).wait_for()
+                p.get_by_label("Play replay").click()
+                p.get_by_text("Day 1 / 28", exact=False).wait_for()
+                p.get_by_label("Pause replay").click()
+                p.locator(".legend button").click()
+                assert (
+                    p.locator(".legend button").get_attribute("aria-pressed") == "false"
+                )
+                p.locator(".compact button").click()
+                p.locator("#origin").select_option("1801")
+                p.get_by_text("Day 28 / 28 · Jan 31", exact=True).wait_for()
+                p.get_by_text("Bias", exact=True).first.click()
+                p.locator(".cell").first.click()
+                p.get_by_text("Backtest history", exact=True).wait_for()
+                p.locator("nav button").nth(4).click()
+                p.locator("#maturity").select_option("0")
+                p.get_by_text("Waiting for actual sales.", exact=False).wait_for()
+                p.locator("#release").select_option("demo-4")
+                p.get_by_text("Ridge 10 · Issued", exact=False).wait_for()
+                p.locator("#maturity").select_option("7")
+                p.get_by_text("2,100 observations", exact=False).wait_for()
+                p.locator("#group").select_option("CA")
+                p.locator(".columns button").first.click()
+                p.get_by_text("CA · 2015-08-16", exact=True).wait_for()
+                p.locator("nav button").first.click()
+                p.get_by_text("Reset", exact=True).click()
+                p.get_by_text("300 store-product series", exact=True).wait_for()
                 p.locator(".plot svg").hover()
                 p.locator(".tip").wait_for()
                 p.get_by_text("Next", exact=True).click()
@@ -97,7 +156,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
                     def confirm(btn):
                         btn.click()
-                        p.locator("dialog input").fill(key)
+                        p.get_by_label("Operator key").fill(key)
                         p.get_by_text("Confirm", exact=True).click()
 
                     confirm(p.get_by_text("Roll back", exact=True))

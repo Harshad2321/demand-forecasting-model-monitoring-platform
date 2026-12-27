@@ -5,33 +5,28 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Tallyline · Demand intelligence</title>
     <link rel="stylesheet" href="/style.css" />
+    <script defer src="/planner.js"></script>
     <script defer src="/main.js"></script>
   </head>
   <body>
-    <aside>
-      <div class="brand">
-        <svg viewBox="0 0 34 34" width="34" aria-hidden="true">
-          <path
-            d="M2 27L9 10H15L8 27ZM12 27L22 3H28L18 27ZM22 27L27 15H33L28 27Z"
-            fill="#50dfc3"
-          /></svg
-        >Tallyline
-      </div>
-      <nav></nav>
-      <div class="owner">
-        <b>HA</b>
-        <div>Harshad Agrawal<small>Independent case study</small></div>
-      </div>
-    </aside>
-    <main>
-      <header>
-        <div id="crumb">Retail operations</div>
-        <div class="flex">
-          <span class="tag">Historical replay</span
-          ><button id="bell" aria-label="Open monitoring"></button
-          ><a href="/docs">API ↗</a>
+    <header>
+      <div class="shell">
+        <div class="brand">
+          <svg viewBox="0 0 36 36" width="35" aria-hidden="true">
+            <path fill="#918dff" d="M1 25V14l10-5v20z" />
+            <path fill="#dad9ff" d="M14 30V9l9-5v22z" />
+            <path fill="#60e1cb" d="M26 25V11l9-5v14z" /></svg
+          >Tallyline
         </div>
-      </header>
+        <nav aria-label="Workspaces"></nav>
+        <div class="flex account">
+          <span class="tag">Historical replay</span><a href="/docs">API ↗</a
+          ><button id="bell" aria-label="Open monitoring"></button
+          ><b title="Harshad Agrawal">HA</b>
+        </div>
+      </div>
+    </header>
+    <main>
       <article aria-live="polite">Loading forecast release…</article>
     </main>
     <div id="toast" role="status" hidden></div>
@@ -49,5 +44,6 @@
         </div>
       </form>
     </dialog>
+    <dialog id="sheet" aria-label="Product details"></dialog>
   </body>
 </html>
