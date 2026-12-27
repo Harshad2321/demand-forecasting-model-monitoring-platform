@@ -77,3 +77,43 @@ def test_inventory():
     assert s["lost"] == 4 and s["ending"] == 2 and s["stockouts"] == 1
     assert s["cost"] == pytest.approx(12.25)
     assert simulate(a * 0, a, np.zeros(2))["fill"] is None
+
+
+def test_schema_guard(tmp_path, monkeypatch):
+    import zipfile
+
+    import data
+
+    # Simulated malformed source after the integrity layer.
+    tmp = tmp_path / "fixture.zip"
+    with zipfile.ZipFile(tmp, "w") as z:
+        z.writestr("calendar.csv", "date\n2011-01-29\n")
+        z.writestr("sales_train_evaluation.csv", "sku,location,units\n")
+    monkeypatch.setattr(data, "acquire", lambda path: None)
+    with pytest.raises(ValueError, match="sales schema"):
+        data.ingest(tmp)
+
+
+def test_stable_vs_shift():
+    from monitor import signals
+
+    y = np.ones((2, 1000))
+    p = (y, np.array([["a", "a", "food"], ["b", "b", "home"]]), None, None)
+    assert all(x == 0 for x in signals(p, 1000).values())
+    # Labelled synthetic sensor shift, not part of the study.
+    y[0, -28:] = 11
+    out = signals(p, 1000)
+    assert out["Sales"] == out["Residual"] == 5
+    assert out["Category share"] > 0
+
+
+def test_trial_clock():
+    from monitor import replay
+
+    y = np.ones((2, 1941))
+    p = (y, np.array([["a", "a", "food"], ["b", "b", "home"]]), None, None)
+    result = replay(p)
+    assert not result["alerts"]
+    y[:, 1801:] = 99
+    assert result == replay(p)
+    assert [w["age_days"] for w in result["windows"]] == [0, 28, 56, 84, 112, 140]

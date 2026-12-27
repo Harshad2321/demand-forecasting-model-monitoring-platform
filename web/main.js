@@ -36,7 +36,7 @@ let c,
   q = {},
   offset = 0,
   sort = "units",
-  dir = -1,
+  sortDirection = -1,
   search = "",
   span = 42,
   seq = 0,
@@ -231,9 +231,9 @@ function rows() {
     page === 2
       ? ["opening", "expected", "safety", "order", "short", "surplus"]
       : ["units", "actual", "wape", "bias"];
-  if(!fields.includes(sort)) {sort=page===2?"short":"units";dir=-1}
+  if(!fields.includes(sort)) {sort=page===2?"short":"units";sortDirection=-1}
   let val = (r) => r[sort] ?? r.metrics[sort] ?? -Infinity;
-  a.sort((x, y) => dir * (val(x) - val(y)));
+  a.sort((x, y) => sortDirection * (val(x) - val(y)));
   $("#rows").innerHTML =
     table(
       [
@@ -242,7 +242,7 @@ function rows() {
         "Category",
         ...fields.map(
           (k) =>
-            `<button onclick="dir=sort==='${k}'?-dir:-1;sort='${k}';rows()">${{ units: "Forecast", wape: "WAPE", expected:"Cycle demand", short:"Unfilled",surplus:"Closing" }[k] || title(k)} ${sort === k ? (dir > 0 ? "↑" : "↓") : "↕"}</button>`,
+            `<button onclick="sortDirection=sort==='${k}'?-sortDirection:-1;sort='${k}';rows()">${{ units: "Forecast", wape: "WAPE", expected:"Cycle demand", short:"Unfilled",surplus:"Closing" }[k] || title(k)} ${sort === k ? (sortDirection > 0 ? "↑" : "↓") : "↕"}</button>`,
         ),
       ],
       a
