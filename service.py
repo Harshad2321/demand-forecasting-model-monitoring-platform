@@ -6,8 +6,8 @@ import numpy as np
 
 from data import day
 from forecast import metrics
-from inventory import simulate
-from pipeline import TEST
+from inventory import plan, simulate
+from pipeline import ORIGINS, TEST
 from registry import load, resolve
 
 
@@ -37,6 +37,10 @@ def catalog(db):
         )
     _, d, _ = resolve(db, live)
     return dict(
+        origins=[
+            dict(id=t, date=day(t), phase="Test" if t == TEST else "Validation")
+            for t in ORIGINS
+        ],
         live=live,
         prior=prior,
         versions=versions,
@@ -89,6 +93,7 @@ def projection(
     holding=0.05,
     shortage=3,
     asof=28,
+    origin=TEST,
 ):
     d = load(path, sha)
     m = d["models"][idx]
@@ -101,15 +106,26 @@ def projection(
     ]
     if not mask:
         raise LookupError("No matching store-product series")
-    hist = np.asarray(d["history"])[mask]
-    a = np.asarray(d["observed"])[mask, :horizon]
+    if origin not in ORIGINS:
+        raise ValueError("Unknown origin")
+    start = origin - ORIGINS[0]
+    hist = d["archive"][mask, start : start + 56]
+    n = min(horizon, asof)
+    a = (
+        d["observed"][mask, :n]
+        if origin == TEST
+        else d["archive"][mask, start + 56 : start + 56 + n]
+    )
     opening = np.ceil(hist[:, -28:].mean(1) * cover)
     lead = min(lead, horizon)
 
     def arrays(model):
-        return np.asarray(model["forecast"])[mask, :horizon], np.asarray(
-            model["width"]
-        )[mask, None]
+        pred = (
+            model["forecast"][mask, :horizon]
+            if origin == TEST
+            else model["issued"][mask, start : start + horizon]
+        )
+        return pred, model["width"][mask, None]
 
     p, w = arrays(m)
     total = p.sum(0)
@@ -122,7 +138,7 @@ def projection(
         if len(mask) > 1
         else float(w[0, 0])
     )
-    n = min(asof, horizon)
+    order = plan(p, w, lead, buffer, opening)
 
     def evaluate(y, x, band):
         return metrics(y[..., :n], x[..., :n], band) if n else None
@@ -144,7 +160,11 @@ def projection(
                 units=float(p[r].sum()),
                 actual=int(a[r, :n].sum()) if n else None,
                 opening=int(opening[r]),
-                order=scenario["orders"][r] if scenario else None,
+                order=int(order[r]),
+                history=hist[r, -14:].astype(int).tolist(),
+                signed_error=float((p[r, :n] - a[r]).sum()) if n else None,
+                absolute_error=float(abs(p[r, :n] - a[r]).sum()) if n else None,
+                projected_gap=float(max(0, p[r, :lead].sum() - opening[r])),
                 expected=float(p[r, :lead].sum()),
                 short=max(0, int(-balance[r])) if scenario else None,
                 surplus=max(0, int(balance[r])) if scenario else None,
@@ -155,9 +175,27 @@ def projection(
     return dict(
         version=v,
         name=m["name"],
-        origin=day(TEST),
-        through=day(TEST + n),
-        dates=[day(t) for t in range(TEST - 55, TEST + horizon + 1)],
+        origin=day(origin),
+        phase="Test" if origin == TEST else "Validation",
+        through=day(origin + n),
+        dates=[day(t) for t in range(origin - 55, origin + horizon + 1)],
+        baseline_forecast=arrays(d["models"][0])[0].sum(0).tolist(),
+        baseline_metrics=evaluate(a, *arrays(d["models"][0])),
+        comparison=[
+            dict(
+                date=day(u),
+                phase="Test" if u == TEST else "Validation",
+                **metrics(
+                    d["archive"][
+                        mask, 56 + u - ORIGINS[0] : 56 + u - ORIGINS[0] + horizon
+                    ],
+                    m["issued"][mask, u - ORIGINS[0] : u - ORIGINS[0] + horizon],
+                    w,
+                ),
+            )
+            for u in ORIGINS
+            if u < origin
+        ],
         history=hist.sum(0).tolist(),
         actual=a[:, :n].sum(0).tolist(),
         forecast=total.tolist(),

@@ -11,8 +11,73 @@ from pathlib import Path
 import numpy as np
 
 from data import SHA, digest
-from forecast import MODELS
-from pipeline import ROOT, TEST, gate
+from forecast import MODELS, H, metrics
+from pipeline import PROTOCOL, ROOT, TEST, gate
+
+
+def check_metrics(record, expected):
+    if record.keys() != expected.keys() or any(
+        not np.isclose(record[k], v, rtol=1e-9, atol=1e-10) for k, v in expected.items()
+    ):
+        raise ValueError("Evaluation mismatch")
+
+
+def matrix(value, shape, sales=False, signed=False):
+    x = np.asarray(value, dtype=float)
+    if (
+        x.shape != shape
+        or not np.isfinite(x).all()
+        or (not signed and (x < 0).any())
+        or (sales and (x % 1).any())
+    ):
+        raise ValueError("Invalid release matrix")
+    x.setflags(write=False)
+    return x
+
+
+def verify_evidence(data):
+    if any(data["config"].get(k) != v for k, v in PROTOCOL.items()):
+        raise ValueError("Different evaluation protocol")
+    if len(set(map(tuple, data["keys"]))) != 300 or any(
+        len(k) != 4 or k[1][:2] != k[3] or not k[0].startswith(k[2] + "_")
+        for k in data["keys"]
+    ):
+        raise ValueError("Hierarchy mismatch")
+    states = np.asarray(data["keys"])[:, 3]
+    if set(states) != {"CA", "TX", "WI"}:
+        raise ValueError("State coverage")
+    data["archive"] = matrix(data["archive"], (300, 168), True)
+    data["history"] = matrix(data["history"], (300, 56), True)
+    data["observed"] = matrix(data["observed"], (300, 28), True)
+    if not np.array_equal(data["history"], data["archive"][:, -56:]):
+        raise ValueError("History mismatch")
+    a = data["archive"][:, 56:]
+    for m in data["models"]:
+        p = m["issued"] = matrix(m["issued"], a.shape)
+        r = m["residuals"] = matrix(m["residuals"], (300, 168), signed=True)
+        w = m["width"] = matrix(m["width"], (300,))
+        if not np.allclose(
+            np.quantile(abs(r), 0.9, axis=1, method="higher"), w, rtol=0, atol=1e-9
+        ):
+            raise ValueError("Calibration mismatch")
+        w = w[:, None]
+        check_metrics(m["validation"], metrics(a, p, w))
+        for i, fold in enumerate(m["folds"]):
+            sl = slice(i * H, (i + 1) * H)
+            check_metrics(fold, metrics(a[:, sl], p[:, sl], w))
+        for state, value in m["states"].items():
+            mask = states == state
+            if not np.isclose(
+                value, metrics(a[mask], p[mask], w[mask])["wape"], rtol=1e-9
+            ):
+                raise ValueError("Regional evaluation mismatch")
+        m["forecast"] = matrix(m["forecast"], (300, 28))
+        check_metrics(m["test"], metrics(data["observed"], m["forecast"], w))
+        if m["reasons"] != gate(m, data["models"][0]):
+            raise ValueError("Gate mismatch")
+    eligible = [m for m in data["models"] if not m["reasons"]] or data["models"][:1]
+    if data["winner"] != min(eligible, key=lambda m: m["validation"]["wape"])["name"]:
+        raise ValueError("Selection mismatch")
 
 
 @lru_cache(maxsize=3)
@@ -55,12 +120,7 @@ def load(path, sha):
                 raise ValueError("Nonfinite evaluation")
         if m["name"] not in MODELS or any(f["count"] != 8400 for f in m["folds"]):
             raise ValueError("Evaluation contract")
-        for key in ["forecast", "width", "residuals"]:
-            m[key] = np.asarray(m[key])
-            m[key].setflags(write=False)
-    for key in ["observed", "history"]:
-        data[key] = np.asarray(data[key])
-        data[key].setflags(write=False)
+    verify_evidence(data)
     return data
 
 
@@ -97,6 +157,9 @@ def switch(db, v, actor, rollback=False):
         if not prior:
             raise ValueError("No rollback target")
         v = prior
+    entry = db.execute("select path,sha from models where version=?", (v,)).fetchone()
+    if entry and (not Path(entry[0]).is_file() or digest(entry[0]) != entry[1]):
+        raise ValueError("Target integrity failure")
     _, data, m = resolve(db, v)
     if db.execute("select retired from models where version=?", (v,)).fetchone()[0]:
         raise ValueError("Retired model")
@@ -105,6 +168,7 @@ def switch(db, v, actor, rollback=False):
         failures = gate(m, data["models"][0]) + gate(m, current)
         if (
             data["keys"] != base_data["keys"]
+            or not np.array_equal(data["archive"], base_data["archive"])
             or data["config"]["calibration_end"]
             != base_data["config"]["calibration_end"]
         ):

@@ -14,12 +14,22 @@ from pathlib import Path
 import numpy as np
 
 from data import SHA, day, digest, ingest
-from forecast import MODELS, H, calibrate, fit, metrics, predict, score, segments
+from forecast import MODELS, H, fit, metrics, predict, score, segments
 from inventory import simulate
 from monitor import replay
 
-ROOT = Path(os.environ.get("LEDGER_HOME", "runtime/v2"))
+ROOT = Path(os.environ.get("LEDGER_HOME", "runtime/v3"))
 TEST = 1913
+ORIGINS = tuple(range(1801, TEST + 1, H))
+PROTOCOL = dict(
+    fit_end=1633,
+    calibration_end=1801,
+    test_origin=TEST,
+    horizon=H,
+    calibration_blocks=6,
+    origins=list(ORIGINS),
+    schema=3,
+)
 
 
 def gate(model, base):
@@ -38,6 +48,16 @@ def gate(model, base):
 
 def run(panel, penalties=(10, 1000)):
     y, k, *_ = panel
+    if (
+        y.shape != (300, 1941)
+        or len({tuple(row) for row in k}) != 300
+        or not np.isfinite(y).all()
+        or (y < 0).any()
+        or (y % 1).any()
+    ):
+        raise ValueError("Invalid sales panel")
+    if not set(penalties) <= {10, 1000}:
+        raise ValueError("Supported penalties are 10 and 1000")
     tick = time.perf_counter()
     monitor = replay(panel)
     elapsed = time.perf_counter() - tick
@@ -48,7 +68,14 @@ def run(panel, penalties=(10, 1000)):
         if penalty and penalty not in penalties:
             continue
         coef = fit(panel, 1633, penalty) if penalty else None
-        width = calibrate(panel, 1801, name, coef)
+        residuals = np.concatenate(
+            [
+                panel[0][:, u : u + H] - predict(panel, u, name, coef)
+                for u in range(1633, 1801, H)
+            ],
+            axis=1,
+        )
+        width = np.quantile(abs(residuals), 0.9, axis=1, method="higher")[:, None]
         folds = []
         pred = []
         for t in range(1801, TEST, H):
@@ -69,16 +96,9 @@ def run(panel, penalties=(10, 1000)):
                 validation=metrics(a, p, width),
                 states=states,
                 folds=folds,
+                issued=p.tolist(),
                 width=width.ravel().tolist(),
-                residuals=np.concatenate(
-                    [
-                        panel[0][:, u : u + H] - predict(panel, u, name, coef)
-                        for u in range(1633, 1801, H)
-                    ],
-                    axis=1,
-                )
-                .round(5)
-                .tolist(),
+                residuals=residuals.tolist(),
                 seconds=time.perf_counter() - start,
             )
         )
@@ -126,6 +146,7 @@ def run(panel, penalties=(10, 1000)):
         monitor_seconds=elapsed,
         keys=k.tolist(),
         origin=TEST,
+        archive=y[:, 1801 - 56 : TEST].astype(int).tolist(),
         history=history.astype(int).tolist(),
         observed=a.astype(int).tolist(),
         opening=opening.tolist(),
@@ -150,9 +171,7 @@ def build(target, penalties=(10, 1000), panel=None):
         },
         config={
             "penalties": penalties,
-            "fit_end": 1633,
-            "calibration_end": 1801,
-            "test_origin": TEST,
+            **PROTOCOL,
             "seed": "deterministic",
         },
     )

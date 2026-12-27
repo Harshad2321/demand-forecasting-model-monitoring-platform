@@ -4,6 +4,7 @@ import secrets
 import threading
 import time
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import (
     Body,
@@ -17,7 +18,7 @@ from fastapi import (
 )
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from data import digest
 from pipeline import train
@@ -33,7 +34,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title="Tallyline · Demand Forecasting & Model Monitoring Platform",
-    version="1.0",
+    version="2.0",
     lifespan=lifespan,
 )
 counts = dict(requests=0, errors=0, latency_ms=0.0, forecast_failures=0)
@@ -118,10 +119,23 @@ class Selection(BaseModel):
     store: str | None = None
     category: str | None = None
     state: str | None = None
+    origin: int = Field(
+        1913, description="M5 day at issuance. Available origins appear in /api/catalog"
+    )
     horizon: int = Field(28, ge=1, le=28)
     asof: int = Field(
         28, ge=0, le=28, description="Number of mature days after the historical origin"
     )
+
+    @field_validator("origin")
+    @classmethod
+    def known(cls, v):
+        from pipeline import ORIGINS
+
+        if v not in ORIGINS:
+            raise ValueError("Unknown forecast vintage")
+        return v
+
     lead: int = Field(7, ge=1, le=28)
     buffer: float = Field(0.5, ge=0, le=2)
     cover: int = Field(5, ge=0, le=60)
@@ -146,9 +160,19 @@ def batch(
 
 @app.post("/api/operations/{action}")
 def operate(
-    action: str, response: Response, version: str = "", actor: str = Depends(operator)
+    action: Literal["promote", "rollback", "retrain", "retire", "ack"],
+    response: Response,
+    version: str = "",
+    actor: str = Depends(operator),
+    expected: str | None = None,
 ):
     with connection(True) as db:
+        if (
+            action in ("promote", "rollback")
+            and expected is not None
+            and db.execute("select live from route").fetchone()[0] != expected
+        ):
+            raise ValueError("Champion changed. Review the latest routing decision.")
         if action in ("promote", "rollback"):
             if action == "promote" and not version:
                 raise ValueError("Choose a challenger")

@@ -3,7 +3,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LEDGER_HOME=/app/state
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --uid 10001 -m planner && mkdir state && chown planner state
-COPY app.py data.py forecast.py inventory.py monitor.py pipeline.py registry.py service.py demo.gz demo.sha256 ./
+COPY app.py data.py forecast.py inventory.py monitor.py pipeline.py registry.py service.py replay.py demo.gz demo.sha256 ./
 COPY web ./web
 USER planner
 EXPOSE 8000

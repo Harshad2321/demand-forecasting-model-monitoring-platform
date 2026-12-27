@@ -3,7 +3,7 @@
 import numpy as np
 
 from data import day
-from forecast import MODELS, H, calibrate, predict, score
+from forecast import MODELS, H, calibrate, metrics, predict, score
 
 
 def distance(a, b):
@@ -57,6 +57,16 @@ def replay(panel):
         issued = predict(panel, t, name)
         end = t + H
         actual = score(panel, t, issued, width, end)
+        keys = panel[1]
+        observed = panel[0][:, t:end]
+        groups = {}
+        if keys.shape[1] >= 4:
+            for col in (1, 2, 3):
+                for label in np.unique(keys[:, col]):
+                    mask = keys[:, col] == label
+                    groups[str(label)] = metrics(
+                        observed[mask], issued[mask], width[mask]
+                    )
         stats = signals(panel, end)
         stats["WAPE"] = actual["wape"]
         events.append(
@@ -65,6 +75,9 @@ def replay(panel):
                 through=day(end),
                 version="seasonal-1633",
                 age_days=t - 1633,
+                groups=groups,
+                zero_share=float((observed == 0).mean()),
+                missing_share=float(np.isnan(observed).mean()),
                 stats=stats,
                 metrics=actual,
             )

@@ -6,7 +6,7 @@ services:
       - "127.0.0.1:8765:8000"
     environment:
       TALLY_KEY: ${TALLY_KEY:-}
-      LEDGER_HOME: /app/state/v2
+      LEDGER_HOME: /app/state/v3
       M5_PATH: /app/state/m5.zip
     volumes:
       - releases:/app/state

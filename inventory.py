@@ -3,13 +3,17 @@
 import numpy as np
 
 
+def plan(p, width, lead, buffer, opening):
+    expected = p[:, :lead].sum(1)
+    safety = width.ravel() * np.sqrt(lead) * buffer
+    return np.maximum(0, np.ceil(expected + safety) - opening)
+
+
 def simulate(a, p, width, lead=7, buffer=0.5, cover=5, holding=0.05, shortage=3):
     # Same initial stock for every strategy, from trailing daily sales supplied separately.
     demand = a[:, :lead].sum(1)
-    expected = p[:, :lead].sum(1)
-    target = np.ceil(expected + width.ravel() * np.sqrt(lead) * buffer)
     opening = np.asarray(cover)
-    order = np.maximum(0, target - opening)
+    order = plan(p, width, lead, buffer, opening)
     supply = opening + order
     lost = np.maximum(0, demand - supply)
     closing = np.maximum(0, supply - demand)

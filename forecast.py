@@ -15,6 +15,12 @@ MODELS = (
 
 def features(history, snap, event):
     n, t = history.shape
+    if (
+        not np.isfinite(snap).all()
+        or not np.isfinite(event).all()
+        or not np.isfinite(history).all()
+    ):
+        raise ValueError("Missing feature data")
     if t < 364 or snap.shape != (n, H) or event.shape != (H,):
         raise ValueError("history or future calendar incomplete")
     weekday = np.arange(H) % 7
@@ -73,7 +79,14 @@ def predict(panel, t, name, coef=None):
 def metrics(a, p, width):
     err = p - a
     total = a.sum()
+    lo = np.maximum(0, p - width)
+    hi = p + width
+    # Central 90% interval score penalizes undercoverage and unnecessarily wide bands.
     return dict(
+        interval_score=float(
+            np.mean(hi - lo + 20 * np.maximum(lo - a, 0) + 20 * np.maximum(a - hi, 0))
+        ),
+        mean_width=float(np.mean(hi - lo)),
         wape=float(abs(err).sum() / total) if total else None,
         bias=float(err.sum() / total) if total else None,
         mae=float(abs(err).mean()),
