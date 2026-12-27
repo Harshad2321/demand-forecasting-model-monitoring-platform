@@ -8,7 +8,7 @@ from forecast import MODELS, H, fit, predict, metrics, calibrate, segments, scor
 from monitor import replay
 from inventory import simulate
 
-ROOT = Path(os.environ.get("LEDGER_HOME", "runtime"))
+ROOT = Path(os.environ.get("LEDGER_HOME", "runtime/v1"))
 TEST = 1913
 
 
@@ -60,6 +60,15 @@ def run(panel, penalties=(10, 1000)):
                 states=states,
                 folds=folds,
                 width=width.ravel().tolist(),
+                residuals=np.concatenate(
+                    [
+                        panel[0][:, u : u + H] - predict(panel, u, name, coef)
+                        for u in range(1633, 1801, H)
+                    ],
+                    axis=1,
+                )
+                .round(5)
+                .tolist(),
                 seconds=time.perf_counter() - start,
             )
         )
