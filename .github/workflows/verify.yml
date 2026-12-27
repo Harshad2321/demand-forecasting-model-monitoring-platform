@@ -13,6 +13,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: ruff check . && ruff format --check .
+      - run: python bootstrap.py
       - run: python -m pytest -q
       - run: python -m playwright install --with-deps chromium
       - run: python browser_test.py

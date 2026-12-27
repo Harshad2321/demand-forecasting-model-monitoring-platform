@@ -699,7 +699,7 @@ function system() {
          ["Start", "State", "Detail"],
          c.jobs.map(([t, s, r]) => [new Date(t * 1000).toLocaleString(), s, r]),
        )
-     : "<p>No operator runs recorded. The bundled replay is available in Model registry.</p>"
+     : "<p>No operator runs recorded. The historical replay is available in Model registry.</p>"
  }</section>`
   );
 }

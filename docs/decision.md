@@ -54,4 +54,4 @@ At buffer 0.5 the modeled difference was **$472.90** for one cycle. Carrying cos
 | Missing or revised plans | Temporal leakage | Persist publication timestamps and withhold late revisions |
 | Role-level credentials | Limited accountability | Named roles, two-person approval and external audit sink |
 | Single host | Recovery depends on backups | Versioned object storage, database replication and recovery drills |
-| Data rights unresolved for distribution | Inappropriate reuse | Keep private and clear rights or replace demo data before public release |
+| Data rights unresolved for distribution | Inappropriate reuse | Build data artifacts locally and review upstream rights before redistribution |

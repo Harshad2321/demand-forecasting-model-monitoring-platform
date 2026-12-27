@@ -1,4 +1,6 @@
 *.zip
+demo.gz
+demo.sha256
 .env*
 .venv/
 *.sqlite*

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from bootstrap import ensure_demo
 from data import SHA, digest
 from forecast import MODELS, H, metrics
 from pipeline import PROTOCOL, ROOT, TEST, gate
@@ -214,7 +215,7 @@ def initialize(db, bootstrap=True):
     db.execute("create table if not exists ack(id text primary key)")
     db.execute("create table if not exists jobs(start real,status text,detail text)")
     if bootstrap and not db.execute("select count(*) from route").fetchone()[0]:
-        data = register(db, Path("demo.gz"), "replay")
+        data = register(db, ensure_demo(), "replay")
         db.execute("insert into route values('demo-1',NULL)")
         log(db, "Bootstrap", "demo-1", "replay")
         winner = next(

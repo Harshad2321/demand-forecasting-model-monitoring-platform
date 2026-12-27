@@ -1,12 +1,12 @@
 # Delivery journal
 
-Private repository created. M5 evaluation archive acquired from Nixtla. Use daily SKU × store, a fixed historical cohort, calendar features and sealed temporal windows. Batch generation separates expensive model work from retrieval. This was the initial design decision. Verification follows below.
+Repository initially created privately and subsequently made public. M5 evaluation archive acquired from Nixtla. Use daily SKU × store, a fixed historical cohort, calendar features and sealed temporal windows. Batch generation separates expensive model work from retrieval. This was the initial design decision. Verification follows below.
 
 Validated 582,300 daily observations. Four validation folds selected Weekday 56 under bias and regional guardrails. Test WAPE 38.57%. Pooled ridge breached validation bias. Single-window limits produced no alerts. Added an exploratory six-window trend rule after observing monotonic degradation.
 
 ## Verified release
 
-The delivered system is a local historical case study. A clean run rebuilds the immutable panel, scores six recipes, records a release, serves historical projections and runs a separate governance drill. The bundled demo and any retraining runs have distinct identities.
+The delivered system is a local historical case study. A clean run rebuilds the immutable panel, scores six recipes, records a release, serves historical projections and runs a separate governance drill. The locally generated demo and any retraining runs have distinct identities.
 
 | Verification | Result |
 |---|---|
@@ -15,7 +15,7 @@ The delivered system is a local historical case study. A clean run rebuilds the 
 | Holdout | 8,400 cells, WAPE 38.57%, bias +0.90%, MAE 4.18 units, RMSE 6.86 and interval coverage 88.65%. Weekly naïve WAPE 47.23% |
 | Replay | Historical WAPE 44.02%, 50.55%, 51.87%, 53.19%, 54.27%, 65.08%. Rejected trial-6, approved trial-3 and restored trial-1. Returned forecast matched the original |
 | Simulation | Reconciled SKU shortages and ending balances with portfolio totals. Default selected scenario lost 415 units, versus 522 for weekly naïve. All costs are hypothetical |
-| Python | 50 passed, including a fresh virtual environment with pinned direct dependencies and local M5. The full-archive test skips without the archive |
+| Python | 51 passed, including a fresh virtual environment with pinned direct dependencies and local M5. The full-archive test skips without the archive |
 | Browser | Headless Edge on Windows at 1440×1000 and 390×844. Six pages each, overflow assertions, chart hover, table search, pagination, sorting, linked filters, drill-through, horizon, CSV contents, inventory cycle control and desktop rollback and promotion. No page exceptions |
 | Quality | Ruff lint and formatting, Node syntax check, release module hash regression. Browser testing caught and resolved a sort-direction collision |
 | Container | Built the non-root image and started Compose. Readiness reported demo-3. Docker retrieved the source archive and reproduced the winner and holdout WAPE. A seven-day request with asof=0 returned no observations |
@@ -27,7 +27,7 @@ The delivered system is a local historical case study. A clean run rebuilds the 
 From the project root install the development requirements as in the [README](README.md). Windows browser checks use installed Edge. On Linux run `python -m playwright install --with-deps chromium` first. Browser checks use port 8796, an ephemeral key and a separate registry. They regenerate screenshots and an ignored contact sheet.
 
 ```sh
-python data.py
+python bootstrap.py
 python pipeline.py
 python replay.py
 python research.py
@@ -60,15 +60,15 @@ Repeated conversions and per-row metric calculations motivated caching immutable
 
 ### Limitations and remaining work
 
-- The private study uses a selected Walmart cohort and an initial holdout and one adjacent forward month. No public redistribution authorization was established. See [research notes](docs/research.md).
+- The study uses a selected Walmart cohort and an initial holdout and one adjacent forward month. No public redistribution authorization was established. See [research notes](docs/research.md).
 - No live sales, inventory feed, promotion snapshots, automatic ordering or real financial impact. Add point-in-time watermarks, monitoring for evolving schemas and independent seasonal replication before a pilot.
 - The replay is a retrospective experiment. Its trend detector needs prospective validation. The app exposes five issue dates, a separate baseline timeline and release-specific diagnostics.
 - Shared or split role secrets, local audit and SQLite are demonstration controls. Production requires named roles, external monitoring, signed artifacts, tested backups, distributed job handling and approved data rights.
-- No paid infrastructure, public launch or client deployment. The [business brief](docs/decision.md) sets out a staged adoption plan.
+- No paid infrastructure, publicly hosted application or client deployment. The [business brief](docs/decision.md) sets out a staged adoption plan.
 
 ## Engineering audit and planning redesign
 
 - The [requirements audit](docs/audit.md) maps the findings, fixes and remaining deployment work. [Study protocol](docs/protocol.md) records the additional forward comparison before scoring. On the next month, top-down allocation reached 38.44% WAPE and Weekday 56 reached 39.01%. Review the coverage trade-off before adopting either.
-- Verified the five issue dates independently against the archived fold/test metrics. Tested zero maturity, partial maturity, as-of order availability, corrupt and inconsistent release evidence, role separation, stale approval and release-specific residual alignment. Local isolated environment completed all 50 cases with M5 present.
+- Verified the five issue dates independently against the archived fold/test metrics. Tested zero maturity, partial maturity, as-of order availability, corrupt and inconsistent release evidence, role separation, stale approval and release-specific residual alignment. Local isolated environment completed all 51 cases with M5 present.
 - Browser checks now include the issue-date picker, playback, uncertainty visibility, heatmap drill-through, release and segment selectors, product drawer, saved review, draft impact, CSV, undo, at-issue inventory state and routing changes. Current screenshots include [desktop](docs/review.png) and [mobile](docs/review-mobile.png) order reviews.
 - Rebuilt Compose, checked readiness and exercised the isolated replay in Docker and Python. The simulation restored the original version on rollback. Benchmark JSON and the table above were regenerated against the expanded payload.

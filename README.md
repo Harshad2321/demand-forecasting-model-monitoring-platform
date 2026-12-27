@@ -17,15 +17,15 @@ Choose a forecast date and play through the actuals. Click a heatmap cell to iso
 
 The follow-up study compared two additional research methods. Top-down allocation reduced WAPE from 39.01% to 38.44% against Weekday 56 on **May 23 – June 19, 2016**, with weaker interval coverage. These are independent research results, separate from the six registered recipes and the original test below.
 
-### Run the bundled release
+### Run locally
 
 ```sh
-git clone https://github.com/Harshad2321/demand-forecasting-model-monitoring-platform.git
+git clone --depth 1 https://github.com/Harshad2321/demand-forecasting-model-monitoring-platform.git
 cd demand-forecasting-model-monitoring-platform
 docker compose up --build -d --wait
 ```
 
-Open [Tallyline](http://127.0.0.1:8765), [API docs](http://127.0.0.1:8765/docs) or [readiness](http://127.0.0.1:8765/ready). The dashboard uses an included, checksummed, precomputed research release. The default issue is **April 24, 2016**. Use the date picker to compare four earlier validation issues. All dates, forecasts and realized outcomes refer to historical M5 sales. No account, archive download or model fitting is needed for browsing. Registry changes are disabled until you configure an operator key in the [runbook](docs/operations.md).
+Open [Tallyline](http://127.0.0.1:8765), [API docs](http://127.0.0.1:8765/docs) or [readiness](http://127.0.0.1:8765/ready). On first start the service downloads the 50 MB checksum-pinned M5 archive, builds six small forecasting recipes and caches the research release in the Compose volume. Review [source terms](docs/research.md) before downloading. The default issue is **April 24, 2016**. Use the date picker to compare four earlier validation issues. All dates, forecasts and realized outcomes refer to historical M5 sales. Subsequent starts reuse the local artifacts. For a download-free tour, see the screenshots below. Registry changes are disabled until you configure an operator key in the [runbook](docs/operations.md).
 
 ### Reproduce locally with Python 3.12
 
@@ -33,7 +33,7 @@ Create a virtual environment with `python -m venv .venv`. Activate with `.venv\S
 
 ```sh
 python -m pip install -r requirements-dev.txt
-python data.py
+python bootstrap.py
 python pipeline.py
 python replay.py
 python research.py
@@ -42,7 +42,7 @@ python -m pytest -q
 python -m uvicorn app:app --port 8765
 ```
 
-Stop Compose first with `docker compose down` if reusing its port. The first data command downloads and verifies the [M5 research archive](https://github.com/Nixtla/m5-forecasts/tree/main/datasets). Review [source terms and restrictions](docs/research.md) before use. The CLI writes separate experiments under `runtime/v3`. The API retraining action also registers them. Neither replaces the packaged artifact.
+Stop Compose first with `docker compose down` if reusing its port. The first data command downloads and verifies the [M5 research archive](https://github.com/Nixtla/m5-forecasts/tree/main/datasets). Review [source terms and restrictions](docs/research.md) before use. The CLI writes separate experiments under `runtime/v3`. The API retraining action also registers them. Neither replaces the locally generated demo.
 
 ### What to explore
 
@@ -83,7 +83,7 @@ flowchart LR
   H -->|Offline trigger| C
 ```
 
-The API resolves routing on every request. A bounded cache reuses projections per version and filter set. A local benchmark measured **5.01 ms** median for repeated 300-series requests at one client versus **24.67 ms** with projection caching disabled. These in-process results exclude network time. The verification suite includes 50 Python tests, six workspaces at two viewport sizes and a separate lifecycle drill.
+The API resolves routing on every request. A bounded cache reuses projections per version and filter set. A local benchmark measured **5.01 ms** median for repeated 300-series requests at one client versus **24.67 ms** with projection caching disabled. These in-process results exclude network time. The verification suite includes 51 Python tests, six workspaces at two viewport sizes and a separate lifecycle drill.
 
 ### Project guide
 
@@ -96,4 +96,4 @@ The API resolves routing on every request. A bounded cache reuses projections pe
 
 ### Boundaries
 
-The cohort favors established products. Observed unit sales can be constrained by availability. Price plans, inventory, purchase orders and reliable closure signals are absent from the model. Historical batches do not produce today's replenishment orders. Keep this study private pending a separate rights review. A live rollout would need point-in-time ingestion, additional untouched test seasons, independent approvers, durable monitoring, a supply feed and a prospective pilot.
+The cohort favors established products. Observed unit sales can be constrained by availability. Price plans, inventory, purchase orders and reliable closure signals are absent from the model. Historical batches do not produce today's replenishment orders. The public code does not confer rights to M5 data. A live rollout would need point-in-time ingestion, additional untouched test seasons, independent approvers, durable monitoring, a supply feed and a prospective pilot.

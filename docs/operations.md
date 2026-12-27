@@ -68,7 +68,7 @@ stateDiagram-v2
   Live --> Registered: rollback to fallback
 ```
 
-Bundles record data checksum, hashes of the five batch modules, Python and NumPy versions, split configuration, deterministic fitting, penalties, coefficients, calibration errors, timings, folds, segment scores, forecasts and simulations. `python pipeline.py 10` selects only the 10 penalty plus local recipes. Omit arguments for the canonical grid. Each successful CLI invocation emits a unique gzip file, sidecar checksum and job-log entry. Failures append diagnostic JSON lines. `demo.gz` is the frozen canonical run. The startup transaction registers six historical versions, bootstraps weekly naïve, rejects last value and applies the validation winner once. A restart preserves the current route.
+Bundles record data checksum, hashes of the five batch modules, Python and NumPy versions, split configuration, deterministic fitting, penalties, coefficients, calibration errors, timings, folds, segment scores, forecasts and simulations. `python pipeline.py 10` selects only the 10 penalty plus local recipes. Omit arguments for the canonical grid. Each successful CLI invocation emits a unique gzip file, sidecar checksum and job-log entry. Failures append diagnostic JSON lines. `bootstrap.py` generates `demo.gz` and its checksum locally at first start. The default Python path is the project root. You can supply a previously downloaded, matching archive through `M5_PATH`. The startup transaction registers six historical versions, bootstraps weekly naïve, rejects last value and applies the validation winner once. A restart preserves the current route.
 
 The models table stores version, path, SHA, index and retirement. Route contains live and prior. Audit stores time, action, version, actor and detail. Jobs tracks the server's retraining attempts. Ack records incident IDs for this fixed timeline. Version identities use a run stem and one-based recipe index. SQLite immediate transactions serialize decisions. A failed registration rolls back metadata. Unreferenced files may require archival.
 
@@ -119,7 +119,7 @@ The service retrain command performs a synchronous batch in a worker thread, com
 | Poor forecasts | Record evidence and affected scope. Roll back once, confirm version and sample output, then review the candidate offline |
 | Database loss | Stop the service, restore the SQLite file and matching release files as one snapshot. A new empty state bootstraps the demo only and cannot recover audit history |
 
-For backup stop Compose, snapshot the named state volume and retain the exact Git revision with packaged release. Restore to an isolated instance first. Use `docker compose logs platform` for errors, `docker compose ps` for health and `docker compose down` to stop while preserving state. Do not overwrite the packaged release referenced by an existing registry.
+For backup stop Compose, snapshot the named state volume and retain the exact Git revision with its generated release. Restore to an isolated instance first. Use `docker compose logs platform` for errors, `docker compose ps` for health and `docker compose down` to stop while preserving state. Do not overwrite the local release referenced by an existing registry.
 
 ## Release 3 upgrade
 
@@ -135,7 +135,7 @@ The new demo contains four sets of validation predictions and a final set of tes
 
 Set both `TALLY_TRAIN_KEY` and `TALLY_APPROVE_KEY` to distinct secrets of at least 16 characters to enable split roles. In this configuration TALLY_KEY cannot authorize any operation. A partial or duplicate pair fails closed. Trainer can retrain and acknowledge incidents. Approver can promote, retire, roll back and acknowledge. The audit identifies the role. Use separate named identities for real organizational accountability.
 
-Compose now mounts control state at `/app/state/v3`. The local default is `runtime/v3`. Previous v2 files stay untouched. Do not copy the older registry over v3, since its artifacts lack historical evidence. Archive older files and their matching revision for historical access. Start the current version with `docker compose up --build -d --wait`. To reproduce the old environment, restore its revision, packaged files and v2 database together in a separate instance.
+Compose stores control state and generated release files in `/app/state/public-v3`. Existing v2 and v3 files are retained. The first public-source launch initializes a fresh demo registry, so archive older route decisions separately. The local default is `runtime/v3`. Previous v2 files stay untouched. Do not copy the older registry over v3, since its artifacts lack historical evidence. Archive older files and their matching revision for historical access. Start the current version with `docker compose up --build -d --wait`. To reproduce the old environment, restore its revision, packaged files and v2 database together in a separate instance.
 
 ### Draft inventory workflow
 

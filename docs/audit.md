@@ -1,6 +1,6 @@
 # Engineering review · release 3
 
-**Decision.** Suitable for a private engineering demonstration and supervised historical planning exercises. Keep operational purchasing disabled. The most consequential risks in the first release were trusting headline validation numbers, showing a single vintage, and coupling order generation to the availability of outcomes.
+**Decision.** Suitable for a local engineering demonstration and supervised historical planning exercises. Keep operational purchasing disabled. The most consequential risks in the first release were trusting headline validation numbers, showing a single vintage, and coupling order generation to the availability of outcomes.
 
 ## Requirements audit
 
@@ -21,7 +21,7 @@
 | UX | Replaced the original sidebar and repeated reporting views with planning navigation, forecast player, heatmap, priority queue and inspection drawer | Browser coverage includes 1440×1000 and 390×844. The narrow inventory ledger scrolls horizontally with the product column pinned |
 | Performance | Static data expanded, exposing repeated traversal during response encoding. Return JSON directly from the already native forecast payload and retain bounded projection caching | [Benchmark record](../PROGRESS.md). CPU, memory and concurrency are local observations |
 | Reliability | Reran tests, packaged the study reports, updated Docker and kept version 2 state separate | No HA, continuous external availability probe, disaster recovery exercise or public service commitment |
-| Portfolio | Replaced screenshots, included product review examples, refreshed demo notes and attached reproducible study evidence | Private independent work. Business decisions require separate rights and procurement review |
+| Portfolio | Replaced screenshots, included product review examples, refreshed demo notes and attached reproducible study evidence | Public independent study. Business decisions require separate rights and procurement review |
 
 ## Results to present
 
