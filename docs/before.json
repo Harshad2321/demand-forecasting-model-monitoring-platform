@@ -7,44 +7,44 @@
   "python": "3.12.10",
   "numpy": "2.4.4",
   "fastapi": "0.141.1",
-  "load_ms": 57.605299982242286,
+  "load_ms": 188.78680001944304,
   "cells": 582300,
   "release": "Weekday 56",
-  "train_s": 4.545007899985649,
-  "batch_ms": 0.05420000525191426,
+  "train_s": 6.703154299990274,
+  "batch_ms": 0.07569999434053898,
   "cases": [
     {
       "series": 1,
       "clients": 1,
       "n": 80,
-      "median_ms": 2.34,
-      "p95_ms": 5.23,
-      "rps": 348.8
+      "median_ms": 3.17,
+      "p95_ms": 5.91,
+      "rps": 284.6
     },
     {
       "series": 1,
       "clients": 4,
       "n": 80,
-      "median_ms": 7.7,
-      "p95_ms": 10.06,
-      "rps": 507.9
+      "median_ms": 11.23,
+      "p95_ms": 22.55,
+      "rps": 301.6
     },
     {
       "series": 300,
       "clients": 1,
       "n": 80,
-      "median_ms": 15.37,
-      "p95_ms": 16.14,
-      "rps": 64.4
+      "median_ms": 24.67,
+      "p95_ms": 31.8,
+      "rps": 39.4
     },
     {
       "series": 300,
       "clients": 4,
       "n": 80,
-      "median_ms": 63.3,
-      "p95_ms": 74.23,
-      "rps": 62.7
+      "median_ms": 106.23,
+      "p95_ms": 138.52,
+      "rps": 36.4
     }
   ],
-  "rss_end_mib": 76.4
+  "rss_end_mib": 80.5
 }

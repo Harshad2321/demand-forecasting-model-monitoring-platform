@@ -5,7 +5,7 @@ from functools import lru_cache
 import numpy as np
 
 from data import day
-from forecast import metrics
+from forecast import H, metrics
 from inventory import plan, simulate
 from pipeline import ORIGINS, TEST
 from registry import load, resolve
@@ -157,6 +157,8 @@ def projection(
         rows.append(
             dict(
                 key=d["keys"][i],
+                cycle=p[r, :lead].round(6).tolist(),
+                realized=a[r, : min(n, lead)].astype(int).tolist(),
                 units=float(p[r].sum()),
                 actual=int(a[r, :n].sum()) if n else None,
                 opening=int(opening[r]),
@@ -174,6 +176,7 @@ def projection(
         )
     return dict(
         version=v,
+        release=sha,
         name=m["name"],
         origin=day(origin),
         phase="Test" if origin == TEST else "Validation",
@@ -217,3 +220,59 @@ def projection(
         baseline=policy(d["models"][0]),
         lead=lead,
     )
+
+
+def diagnostics(db, version, origin, asof):
+    """Compare like-for-like matured residuals against six calibration blocks."""
+    from monitor import distance
+
+    v, data, m = resolve(db, version)
+    if origin not in ORIGINS:
+        raise ValueError("Unknown issue date")
+    offset = origin - ORIGINS[0]
+    result = dict(
+        version=v,
+        model=m["name"],
+        origin=day(origin),
+        age=origin - 1801,
+        through=day(origin + asof),
+        days=asof,
+        blocks=6,
+        metrics=None,
+        distances=[],
+        regions={},
+        histogram=[],
+    )
+    if not asof:
+        return result
+    a = (
+        data["observed"][:, :asof]
+        if origin == TEST
+        else data["archive"][:, 56 + offset : 56 + offset + asof]
+    )
+    p = (
+        m["forecast"][:, :asof]
+        if origin == TEST
+        else m["issued"][:, offset : offset + asof]
+    )
+    errors = a - p
+    width = m["width"][:, None]
+    result["metrics"] = metrics(a, p, width)
+    reference = m["residuals"].reshape(len(a), 6, H)[:, :, :asof]
+    result["distances"] = [distance(errors, reference[:, i, :]) for i in range(6)]
+    edges = [-np.inf, -10, -5, -1, 0, 1, 5, 10, np.inf]
+    counts = np.histogram(errors, bins=edges)[0]
+    prior = np.histogram(reference, bins=edges)[0]
+    result["histogram"] = [
+        dict(bucket=name, current=int(n), reference=float(b / 6))
+        for name, n, b in zip(
+            ["<−10", "−10…−5", "−5…−1", "−1…0", "0…1", "1…5", "5…10", "≥10"],
+            counts,
+            prior,
+        )
+    ]
+    states = np.asarray(data["keys"])[:, 3]
+    for state in np.unique(states):
+        keep = states == state
+        result["regions"][state] = metrics(a[keep], p[keep], width[keep])
+    return result

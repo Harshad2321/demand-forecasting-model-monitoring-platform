@@ -7,44 +7,44 @@
   "python": "3.12.10",
   "numpy": "2.4.4",
   "fastapi": "0.141.1",
-  "load_ms": 57.7332999673672,
+  "load_ms": 182.2558999992907,
   "cells": 582300,
   "release": "Weekday 56",
-  "train_s": 4.545007899985649,
-  "batch_ms": 0.05420000525191426,
+  "train_s": 6.703154299990274,
+  "batch_ms": 0.07569999434053898,
   "cases": [
     {
       "series": 1,
       "clients": 1,
       "n": 80,
-      "median_ms": 1.72,
-      "p95_ms": 2.1,
-      "rps": 561.8
+      "median_ms": 1.85,
+      "p95_ms": 2.42,
+      "rps": 515.9
     },
     {
       "series": 1,
       "clients": 4,
       "n": 80,
-      "median_ms": 4.86,
-      "p95_ms": 19.85,
-      "rps": 596.1
+      "median_ms": 4.62,
+      "p95_ms": 7.9,
+      "rps": 696.2
     },
     {
       "series": 300,
       "clients": 1,
       "n": 80,
-      "median_ms": 8.1,
-      "p95_ms": 8.66,
-      "rps": 122.9
+      "median_ms": 5.01,
+      "p95_ms": 9.05,
+      "rps": 181.6
     },
     {
       "series": 300,
       "clients": 4,
       "n": 80,
-      "median_ms": 30.59,
-      "p95_ms": 43.98,
-      "rps": 126.6
+      "median_ms": 15.81,
+      "p95_ms": 23.57,
+      "rps": 237.3
     }
   ],
-  "rss_end_mib": 77.8
+  "rss_end_mib": 81.5
 }

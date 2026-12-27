@@ -5,3 +5,6 @@
 !web/*
 !demo.gz
 !demo.sha256
+!docs/
+!docs/confirmation.json
+!docs/sensitivity.json

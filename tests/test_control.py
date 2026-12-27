@@ -16,6 +16,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(r, "ROOT", tmp_path)
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     key = secrets.token_hex(16)
+    monkeypatch.delenv("TALLY_TRAIN_KEY", raising=False)
+    monkeypatch.delenv("TALLY_APPROVE_KEY", raising=False)
     monkeypatch.setenv("TALLY_KEY", key)
     with TestClient(app.app) as c:
         c.headers["Authorization"] = "Bearer " + key
@@ -159,3 +161,130 @@ def test_invalid_registration(client, tmp_path):
 def test_demo_provenance():
     d = r.load("demo.gz", digest("demo.gz"))
     assert all(digest(path) == sha for path, sha in d["code"].items())
+
+
+@pytest.mark.parametrize("origin", [1801, 1829, 1857, 1885, 1913])
+def test_issued_replay(client, origin):
+    q = {"origin": origin, "version": "demo-3"}
+    response = client.post("/api/batch", json=[dict(q, asof=n) for n in [0, 3, 28]])
+    response.raise_for_status()
+    first, partial, last = response.json()
+    assert first["forecast"] == partial["forecast"] == last["forecast"]
+    assert first["scenario"] is None and first["rows"][0]["realized"] == []
+    assert partial["actual"] == last["actual"][:3]
+    assert partial["rows"][0]["realized"] == last["rows"][0]["realized"][:3]
+    assert all(x["order"] == y["order"] for x, y in zip(first["rows"], last["rows"]))
+    with r.connection() as db:
+        _, _, m = r.resolve(db, "demo-3")
+        idx = (origin - 1801) // 28
+        assert len(first["comparison"]) == idx
+        assert last["metrics"] == pytest.approx(
+            m["folds"][idx] if idx < 4 else m["test"]
+        )
+        assert all(row["date"] < first["origin"] for row in first["comparison"])
+
+
+def test_roles_and_stale_approval(client, monkeypatch):
+    def auth(key):
+        return {"Authorization": "Bearer " + key}
+
+    path = "/api/operations/"
+    trainer, approver = secrets.token_hex(18), secrets.token_hex(18)
+    monkeypatch.setenv("TALLY_TRAIN_KEY", trainer)
+    assert client.post(path + "rollback").status_code == 503
+    monkeypatch.setenv("TALLY_APPROVE_KEY", approver)
+    assert client.post(path + "rollback").status_code == 403
+    assert client.post(path + "rollback", headers=auth(trainer)).status_code == 403
+    assert client.post(path + "retrain", headers=auth(approver)).status_code == 403
+    assert (
+        client.post(
+            path + "rollback?expected=demo-1", headers=auth(approver)
+        ).status_code
+        == 409
+    )
+    assert client.post(
+        path + "rollback?expected=demo-3", headers=auth(approver)
+    ).is_success
+    assert client.get("/api/catalog").json()["audit"][0][3] == "approver"
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "summary",
+        "forecast",
+        "calibration",
+        "labels",
+        "protocol",
+        "region",
+        "winner",
+        "unknown",
+    ],
+)
+def test_release_consistency(client, tmp_path, part):
+    import gzip
+    import json
+
+    data = json.loads(gzip.decompress(Path("demo.gz").read_bytes()))
+    m = data["models"][2]
+    if part == "summary":
+        m["validation"]["wape"] *= 0.5
+    if part == "forecast":
+        m["issued"][0][0] += 100
+    if part == "calibration":
+        m["width"][0] += 1
+    if part == "labels":
+        data["observed"][0][0] += 100
+    if part == "protocol":
+        data["config"]["fit_end"] += 5
+    if part == "region":
+        m["states"]["TX"] += 0.01
+    if part == "winner":
+        data["winner"] = "Mean 28"
+    if part == "unknown":
+        m["residuals"][0][0] = float("nan")
+    p = tmp_path / "mutated.gz"
+    p.write_bytes(gzip.compress(json.dumps(data).encode(), compresslevel=1))
+    with pytest.raises(ValueError):
+        r.load(str(p), digest(p))
+
+
+def test_warm_file_replacement(client, tmp_path):
+    path = tmp_path / "cached.gz"
+    path.write_bytes(Path("demo.gz").read_bytes())
+    sha = digest(path)
+    r.load(str(path), sha)
+    path.write_bytes(b"broken")
+    with pytest.raises(ValueError):
+        r.load(str(path), sha)
+
+
+def test_study_and_dates(client):
+    assert client.get("/api/forecast?origin=1802").status_code == 422
+    study = client.get("/api/study").json()
+    assert study["confirmation"]["code"] == digest("confirmation.py")
+    assert study["sensitivity"]["code"] == digest("research.py")
+    assert study["confirmation"]["models"]["Top down"]["overall"][
+        "wape"
+    ] == pytest.approx(0.38439494261)
+
+
+@pytest.mark.parametrize(
+    "v,origin", [("demo-1", 1801), ("demo-3", 1913), ("demo-5", 1857)]
+)
+def test_residual_alignment(client, v, origin):
+    config = {"version": v, "origin": origin, "asof": 7}
+    m = client.get("/api/monitor", params=config).json()
+    f = client.get("/api/forecast", params=config).json()
+    assert m["metrics"] == f["metrics"]
+    assert m["origin"] == f["origin"] and m["version"] == f["version"]
+    assert len(m["distances"]) == 6
+    assert sum(r["current"] for r in m["histogram"]) == 2100
+    assert sum(r["reference"] for r in m["histogram"]) == pytest.approx(2100)
+    assert sum(r["count"] for r in m["regions"].values()) == 2100
+    pending = client.get("/api/monitor", params={**config, "asof": 0}).json()
+    assert (
+        not pending["distances"]
+        and not pending["histogram"]
+        and pending["metrics"] is None
+    )

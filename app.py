@@ -1,9 +1,11 @@
+import json
 import logging
 import os
 import secrets
 import threading
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
 from fastapi import (
@@ -23,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from data import digest
 from pipeline import train
 from registry import connection, init, log, register, resolve, switch
-from service import catalog, view
+from service import catalog, diagnostics, view
 
 
 @asynccontextmanager
@@ -73,14 +75,25 @@ async def invalid(req, exc):
 
 
 def operator(authorization: str = Header(default="")):
-    key = os.getenv("TALLY_KEY", "")
-    if len(key) < 16 or not secrets.compare_digest(
-        authorization.encode(), ("Bearer " + key).encode()
-    ):
-        raise HTTPException(
-            403, "Operator key required. Set TALLY_KEY (16+ characters) on the server."
-        )
-    return "operator"
+    # A single operator remains available for local demos. The optional two-key
+    # configuration disables that shortcut and isolates approval from training.
+    roles = {
+        "trainer": os.getenv("TALLY_TRAIN_KEY", ""),
+        "approver": os.getenv("TALLY_APPROVE_KEY", ""),
+    }
+    if any(roles.values()):
+        if len(set(roles.values())) < 2 or any(len(k) < 16 for k in roles.values()):
+            raise HTTPException(
+                503, "Configure two distinct role keys of 16+ characters."
+            )
+    else:
+        roles = {"operator": os.getenv("TALLY_KEY", "")}
+    for role, key in roles.items():
+        if len(key) >= 16 and secrets.compare_digest(
+            authorization.encode(), ("Bearer " + key).encode()
+        ):
+            return role
+    raise HTTPException(403, "An authorized local operator or role key is required.")
 
 
 @app.get("/health")
@@ -91,13 +104,25 @@ def health():
 @app.get("/ready")
 def ready():
     with connection() as db:
-        v, _, _ = resolve(db)
+        try:
+            v, _, _ = resolve(db)
+        except (LookupError, ValueError, OSError) as exc:
+            raise HTTPException(503, "No healthy release") from exc
         path, sha = db.execute(
             "select path,sha from models where version=?", (v,)
         ).fetchone()
         if digest(path) != sha:
             raise HTTPException(503, "Checksum mismatch")
         return {"version": v}
+
+
+@app.get("/api/study")
+def study():
+    """Post-selection research, independent of the model registry."""
+    return {
+        name: json.loads(Path(f"docs/{name}.json").read_text())
+        for name in ("confirmation", "sensitivity")
+    }
 
 
 @app.get("/api/catalog")
@@ -143,11 +168,20 @@ class Selection(BaseModel):
     shortage: float = Field(3, ge=0, le=100)
 
 
+@app.get("/api/monitor")
+def monitor_release(
+    version: str | None = None, origin: int = 1913, asof: int = Query(28, ge=0, le=28)
+):
+    """Error distribution for the chosen release. Horizons are aligned to the reveal clock."""
+    with connection() as db:
+        return diagnostics(db, version, origin, asof)
+
+
 @app.get("/api/forecast")
 def forecast(q: Selection = Query()):
     """Retrieve an issued historical forecast, optionally joined with matured outcomes."""
     with connection() as db:
-        return view(db, **q.model_dump())
+        return JSONResponse(view(db, **q.model_dump()))
 
 
 @app.post("/api/batch")
@@ -155,7 +189,7 @@ def batch(
     queries: list[Selection] = Body(min_length=1, max_length=20),
 ):
     with connection() as db:
-        return [view(db, **q.model_dump()) for q in queries]
+        return JSONResponse([view(db, **q.model_dump()) for q in queries])
 
 
 @app.post("/api/operations/{action}")
@@ -166,6 +200,13 @@ def operate(
     actor: str = Depends(operator),
     expected: str | None = None,
 ):
+    if (
+        actor == "trainer"
+        and action not in ("retrain", "ack")
+        or actor == "approver"
+        and action == "retrain"
+    ):
+        raise HTTPException(403, "This role cannot perform that operation.")
     with connection(True) as db:
         if (
             action in ("promote", "rollback")
@@ -200,6 +241,7 @@ def operate(
             ).fetchone():
                 raise ValueError("Training cooldown active")
             db.execute("update jobs set status='expired' where status='running'")
+            log(db, "Retraining started", "", actor)
             db.execute("insert into jobs values(?,'running','')", (now,))
         else:
             raise LookupError("Unknown operation")

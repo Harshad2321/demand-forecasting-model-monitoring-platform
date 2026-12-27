@@ -80,8 +80,24 @@ def verify_evidence(data):
         raise ValueError("Selection mismatch")
 
 
-@lru_cache(maxsize=3)
 def load(path, sha):
+    # An in-memory release must not hide a replaced or missing bundle.
+    try:
+        stamp = Path(path).stat()
+        return _read(path, sha, stamp.st_mtime_ns, stamp.st_size)
+    except (
+        FileNotFoundError,
+        KeyError,
+        IndexError,
+        TypeError,
+        EOFError,
+        gzip.BadGzipFile,
+    ) as exc:
+        raise ValueError("Unreadable release") from exc
+
+
+@lru_cache(maxsize=3)
+def _read(path, sha, mtime, size):
     path = Path(path)
     if digest(path) != sha:
         raise ValueError("Bundle integrity failure")
@@ -95,6 +111,11 @@ def load(path, sha):
         or len(data["keys"]) != 300
     ):
         raise ValueError("Dataset contract")
+    recipes = [m["name"] for m in data["models"]]
+    if len(set(recipes)) != len(recipes) or not set(
+        (MODELS[0], MODELS[1], MODELS[2], MODELS[-1])
+    ).issubset(recipes):
+        raise ValueError("Invalid recipe set")
     if data["models"][0]["name"] != MODELS[0]:
         raise ValueError("Baseline missing")
     for m in data["models"]:

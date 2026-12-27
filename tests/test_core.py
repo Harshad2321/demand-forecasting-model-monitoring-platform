@@ -117,3 +117,25 @@ def test_trial_clock():
     y[:, 1801:] = 99
     assert result == replay(p)
     assert [w["age_days"] for w in result["windows"]] == [0, 28, 56, 84, 112, 140]
+
+
+def test_research_recipes():
+    from research import allocate, sba
+
+    y = np.array([[1.0, 1.0], [0.0, 0.0], [3.0, 3.0]])
+    assert np.all(sba(y)[1] == 0)
+    assert np.allclose(sba(y)[0], 0.95)
+    local = np.ones((3, 28))
+    local[1] = 0
+    p = allocate(y, np.array(["item", "empty", "item"]), local)
+    assert np.allclose(p.sum(0), local.sum(0))
+    assert np.allclose(p[0], 0.5)
+
+
+def test_interval_score():
+    a = np.array([0.0, 10.0])
+    p = np.array([0.0, 7.0])
+    stats = metrics(a, p, 2)
+    assert stats["coverage"] == 0.5
+    assert stats["mean_width"] == 3
+    assert stats["interval_score"] == 13
