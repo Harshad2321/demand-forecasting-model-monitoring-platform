@@ -135,6 +135,7 @@ def projection(
         )
 
     scenario = policy(m)
+    balance = opening + scenario["orders"] - a[:, :lead].sum(1) if scenario else None
     rows = []
     for r, i in enumerate(mask):
         rows.append(
@@ -145,6 +146,9 @@ def projection(
                 opening=int(opening[r]),
                 order=scenario["orders"][r] if scenario else None,
                 expected=float(p[r, :lead].sum()),
+                short=max(0, int(-balance[r])) if scenario else None,
+                surplus=max(0, int(balance[r])) if scenario else None,
+                safety=float(w[r, 0] * np.sqrt(lead) * buffer),
                 metrics=evaluate(a[r], p[r], w[r]),
             )
         )

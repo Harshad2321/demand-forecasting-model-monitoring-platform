@@ -1,0 +1,50 @@
+{
+  "projection_cache": true,
+  "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "threads": 16,
+  "ram_gib": 15.6,
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "numpy": "2.4.4",
+  "fastapi": "0.141.1",
+  "load_ms": 57.7332999673672,
+  "cells": 582300,
+  "release": "Weekday 56",
+  "train_s": 4.545007899985649,
+  "batch_ms": 0.05420000525191426,
+  "cases": [
+    {
+      "series": 1,
+      "clients": 1,
+      "n": 80,
+      "median_ms": 1.72,
+      "p95_ms": 2.1,
+      "rps": 561.8
+    },
+    {
+      "series": 1,
+      "clients": 4,
+      "n": 80,
+      "median_ms": 4.86,
+      "p95_ms": 19.85,
+      "rps": 596.1
+    },
+    {
+      "series": 300,
+      "clients": 1,
+      "n": 80,
+      "median_ms": 8.1,
+      "p95_ms": 8.66,
+      "rps": 122.9
+    },
+    {
+      "series": 300,
+      "clients": 4,
+      "n": 80,
+      "median_ms": 30.59,
+      "p95_ms": 43.98,
+      "rps": 126.6
+    }
+  ],
+  "rss_end_mib": 77.8
+}

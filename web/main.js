@@ -229,8 +229,9 @@ function rows() {
   );
   const fields =
     page === 2
-      ? ["opening", "expected", "order"]
+      ? ["opening", "expected", "safety", "order", "short", "surplus"]
       : ["units", "actual", "wape", "bias"];
+  if(!fields.includes(sort)) {sort=page===2?"short":"units";dir=-1}
   let val = (r) => r[sort] ?? r.metrics[sort] ?? -Infinity;
   a.sort((x, y) => dir * (val(x) - val(y)));
   $("#rows").innerHTML =
@@ -241,7 +242,7 @@ function rows() {
         "Category",
         ...fields.map(
           (k) =>
-            `<button onclick="dir=sort==='${k}'?-dir:-1;sort='${k}';rows()">${{ units: "Forecast", wape: "WAPE", expected: "Lead demand" }[k] || title(k)} ${sort === k ? (dir > 0 ? "↑" : "↓") : "↕"}</button>`,
+            `<button onclick="dir=sort==='${k}'?-dir:-1;sort='${k}';rows()">${{ units: "Forecast", wape: "WAPE", expected:"Cycle demand", short:"Unfilled",surplus:"Closing" }[k] || title(k)} ${sort === k ? (dir > 0 ? "↑" : "↓") : "↕"}</button>`,
         ),
       ],
       a
@@ -250,7 +251,7 @@ function rows() {
           `<button class="link" onclick="drill('${r.key[0]}','${r.key[1]}')">${r.key[0]} ↗</button>`,
           r.key[1],
           title(r.key[2]),
-          ...fields.map((k) => (k in r ? num(r[k]) : pct(r.metrics[k]))),
+          ...fields.map((k) => (k==="short"&&r.short>0 ? `<span class="pill amber">${num(r.short)}</span>` : k in r ? num(r[k]) : pct(r.metrics[k]))),
         ]),
     ) +
     `<div class="row detail"><span>${a.length ? offset + 1 : 0}–${Math.min(offset + 8, a.length)} of ${a.length} series</span><div class="flex"><button ${!offset ? "disabled" : ""} onclick="offset-=8;rows()">Previous</button><button ${offset + 8 >= a.length ? "disabled" : ""} onclick="offset+=8;rows()">Next</button></div></div>`;
@@ -299,7 +300,7 @@ function inventory() {
           (k) => num(r[k], 2),
         ),
       ]),
-    )}<p>Results depend on assumed costs and availability. Historical sales may understate unmet demand.</p></section>` +
+    )}<p>Results depend on assumed costs and availability. Historical sales may understate unmet demand. Unfilled and closing units use realized sales.</p></section>` +
     details()
   );
 }

@@ -15,12 +15,17 @@ import psutil
 from fastapi.testclient import TestClient
 
 import registry
+import service
 from app import app
 from data import digest
 
 
 def measure():
+    cached = "--uncached" not in sys.argv
+    if not cached:
+        service.projection = service.projection.__wrapped__
     result = dict(
+        projection_cache=cached,
         cpu=os.environ.get("PROCESSOR_IDENTIFIER", platform.machine()),
         threads=os.cpu_count(),
         ram_gib=round(psutil.virtual_memory().total / 2**30, 1),
@@ -71,7 +76,7 @@ def measure():
         cases=cases, rss_end_mib=round(psutil.Process().memory_info().rss / 2**20, 1)
     )
     print(cases)
-    Path(sys.argv[1] if len(sys.argv) > 1 else "docs/benchmark.json").write_text(
+    Path("docs/before.json" if not cached else "docs/benchmark.json").write_text(
         json.dumps(result, indent=2)
     )
 

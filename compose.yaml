@@ -1,0 +1,22 @@
+name: tallyline
+services:
+  platform:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8000"
+    environment:
+      TALLY_KEY: ${TALLY_KEY:-}
+      LEDGER_HOME: /app/state/v2
+      M5_PATH: /app/state/m5.zip
+    volumes:
+      - releases:/app/state
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 2g
+    cpus: 2
+volumes:
+  releases: {}

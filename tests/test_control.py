@@ -123,3 +123,39 @@ def test_full_retraining(client):
         assert d["code"]["pipeline.py"] == digest("pipeline.py")
         assert m["test"] == r.resolve(db)[2]["test"]
     assert client.post("/api/operations/promote?version=" + v).status_code == 409
+
+
+def test_scenario_conservation(client):
+    view = client.get("/api/forecast?state=TX&cover=3&lead=14&horizon=7").json()
+    rows = view["rows"]
+    assert sum(row["short"] for row in rows) == view["scenario"]["lost"]
+    assert sum(row["surplus"] for row in rows) == view["scenario"]["ending"]
+    assert all(row["short"] * row["surplus"] == 0 for row in rows)
+    assert view["lead"] == 7
+    assert len(view["weeks"]) == 1 and len(view["stores"]) == 3
+
+
+def test_cached_release_switch(client):
+    old = client.get("/api/forecast").json()
+    client.post("/api/operations/rollback").raise_for_status()
+    assert client.get("/api/forecast").json()["forecast"] != old["forecast"]
+    assert client.get("/api/forecast?version=demo-3").json() == old
+
+
+def test_invalid_registration(client, tmp_path):
+    import gzip
+    import json
+
+    data = json.loads(gzip.decompress(Path("demo.gz").read_bytes()))
+    data["models"][1]["validation"]["wape"] = float("nan")
+    p = tmp_path / "bad.gz"
+    p.write_bytes(gzip.compress(json.dumps(data).encode()))
+    p.with_suffix(".sha256").write_text(digest(p))
+    with pytest.raises(ValueError), r.connection(True) as db:
+        r.register(db, p, "test")
+    assert len(client.get("/api/catalog").json()["versions"]) == 6
+
+
+def test_demo_provenance():
+    d = r.load("demo.gz", digest("demo.gz"))
+    assert all(digest(path) == sha for path, sha in d["code"].items())
