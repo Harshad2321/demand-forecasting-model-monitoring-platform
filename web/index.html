@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tallyline · Demand intelligence</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/main.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg viewBox="0 0 34 34" width="34" aria-hidden="true">
+          <path
+            d="M2 27L9 10H15L8 27ZM12 27L22 3H28L18 27ZM22 27L27 15H33L28 27Z"
+            fill="#50dfc3"
+          /></svg
+        >Tallyline
+      </div>
+      <nav></nav>
+      <div class="owner">
+        <b>HA</b>
+        <div>Harshad Agrawal<small>Independent case study</small></div>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div id="crumb">Retail operations</div>
+        <div class="flex">
+          <span class="tag">Historical replay</span
+          ><button id="bell" aria-label="Open monitoring"></button
+          ><a href="/docs">API ↗</a>
+        </div>
+      </header>
+      <article aria-live="polite">Loading forecast release…</article>
+    </main>
+    <div id="toast" role="status" hidden></div>
+    <dialog>
+      <form>
+        <h2 id="op"></h2>
+        <p id="context"></p>
+        <label
+          >Operator key<input type="password" required autocomplete="off"
+        /></label>
+        <div class="flex">
+          <button type="button" onclick="this.closest('dialog').close()">
+            Cancel</button
+          ><button class="primary">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -1,8 +1,9 @@
 """Historical monitoring with equal-length windows aligned by weekday and retail year."""
 
 import numpy as np
-from forecast import H, MODELS, predict, calibrate, score
+
 from data import day
+from forecast import MODELS, H, calibrate, predict, score
 
 
 def distance(a, b):
@@ -58,7 +59,16 @@ def replay(panel):
         actual = score(panel, t, issued, width, end)
         stats = signals(panel, end)
         stats["WAPE"] = actual["wape"]
-        events.append(dict(origin=t, through=day(end), stats=stats, metrics=actual))
+        events.append(
+            dict(
+                origin=t,
+                through=day(end),
+                version="seasonal-1633",
+                age_days=t - 1633,
+                stats=stats,
+                metrics=actual,
+            )
+        )
         for key, val in stats.items():
             if val > limits[key]:
                 alerts.append(

@@ -1,13 +1,18 @@
 """SQLite control plane. Immutable checksummed JSON bundles, transactional routing."""
 
-import gzip, json, sqlite3, time
-from pathlib import Path
-from functools import lru_cache
+import gzip
+import json
+import sqlite3
+import time
 from contextlib import contextmanager
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
-from pipeline import ROOT, gate, TEST
-from data import digest, SHA
+
+from data import SHA, digest
 from forecast import MODELS
+from pipeline import ROOT, TEST, gate
 
 
 @lru_cache(maxsize=3)
@@ -45,6 +50,17 @@ def load(path, sha):
             or set(m["states"]) != {"CA", "TX", "WI"}
         ):
             raise ValueError("Incomplete evaluation")
+        for record in [m["validation"], *m["folds"], m["states"]]:
+            if not np.isfinite(list(record.values())).all():
+                raise ValueError("Nonfinite evaluation")
+        if m["name"] not in MODELS or any(f["count"] != 8400 for f in m["folds"]):
+            raise ValueError("Evaluation contract")
+        for key in ["forecast", "width", "residuals"]:
+            m[key] = np.asarray(m[key])
+            m[key].setflags(write=False)
+    for key in ["observed", "history"]:
+        data[key] = np.asarray(data[key])
+        data[key].setflags(write=False)
     return data
 
 
@@ -102,7 +118,7 @@ def switch(db, v, actor, rollback=False):
     return ""
 
 
-def initialize(db):
+def initialize(db, bootstrap=True):
     db.execute(
         "create table if not exists models(version text primary key,path text,sha text,idx integer,retired integer)"
     )
@@ -112,7 +128,7 @@ def initialize(db):
     )
     db.execute("create table if not exists ack(id text primary key)")
     db.execute("create table if not exists jobs(start real,status text,detail text)")
-    if not db.execute("select count(*) from route").fetchone()[0]:
+    if bootstrap and not db.execute("select count(*) from route").fetchone()[0]:
         data = register(db, Path("demo.gz"), "replay")
         db.execute("insert into route values('demo-1',NULL)")
         log(db, "Bootstrap", "demo-1", "replay")

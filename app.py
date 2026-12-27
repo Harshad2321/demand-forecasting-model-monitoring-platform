@@ -1,13 +1,28 @@
-import os, secrets, time, logging, threading
+import logging
+import os
+import secrets
+import threading
+import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, Header, HTTPException, Query, Request, Response
+
+from fastapi import (
+    Body,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, ConfigDict
-from registry import init, connection, resolve, switch, log, register
-from pipeline import train
-from service import catalog, view
+from pydantic import BaseModel, ConfigDict, Field
+
 from data import digest
+from pipeline import train
+from registry import connection, init, log, register, resolve, switch
+from service import catalog, view
 
 
 @asynccontextmanager
@@ -123,7 +138,7 @@ def forecast(q: Selection = Query()):
 
 @app.post("/api/batch")
 def batch(
-    queries: list[Selection] = __import__("fastapi").Body(min_length=1, max_length=20),
+    queries: list[Selection] = Body(min_length=1, max_length=20),
 ):
     with connection() as db:
         return [view(db, **q.model_dump()) for q in queries]

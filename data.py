@@ -1,8 +1,14 @@
 """Acquire the immutable M5 snapshot and construct a deterministic research panel."""
 
-import csv, hashlib, io, time, urllib.request, zipfile
+import csv
+import hashlib
+import io
+import time
+import urllib.request
+import zipfile
 from datetime import date, timedelta
 from pathlib import Path
+
 import numpy as np
 
 SOURCE = "https://github.com/Nixtla/m5-forecasts/raw/main/datasets/m5.zip"

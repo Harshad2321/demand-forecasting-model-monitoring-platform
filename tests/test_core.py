@@ -1,0 +1,79 @@
+import numpy as np
+import pytest
+
+from data import acquire, day, validate
+from forecast import MODELS, calibrate, design, fit, metrics, predict, score
+from inventory import simulate
+from monitor import distance
+
+
+@pytest.fixture
+def panel():
+    y = np.random.default_rng(9).poisson(4, (5, 1200)).astype(float)
+    return y, None, np.ones_like(y), np.zeros(1200)
+
+
+@pytest.mark.parametrize("value", [-1, 0.1, np.nan, np.inf])
+def test_invalid(value):
+    with pytest.raises(ValueError):
+        validate(np.array([[value]]), ["x"], [day(1)])
+
+
+def test_bad_panels():
+    for y, k, t in [
+        (np.zeros((1, 0)), ["x"], []),
+        (np.ones((2, 1)), ["a", "a"], [day(1)]),
+        (np.ones((1, 1)), ["a"], [day(2)]),
+    ]:
+        with pytest.raises(ValueError):
+            validate(y, k, t)
+    validate(np.zeros((1, 1)), ["a"], [day(1)])
+
+
+def test_bad_download(tmp_path):
+    path = tmp_path / "bad"
+    path.write_bytes(b"bad")
+    with pytest.raises(ValueError):
+        acquire(path)
+
+
+def test_no_future(panel):
+    x = design(panel, 1060)
+    coef = fit(panel, 1060, 10)
+    p = [predict(panel, 1060, m, coef) for m in MODELS]
+    w = calibrate(panel, 1100, MODELS[0], None)
+    panel[0][:, 1100:] = 5000
+    np.testing.assert_equal(w, calibrate(panel, 1100, MODELS[0], None))
+    panel[0][:, 1060:] = 123456
+    np.testing.assert_equal(coef, fit(panel, 1060, 10))
+    np.testing.assert_equal(x, design(panel, 1060))
+    for a, m in zip(p, MODELS):
+        np.testing.assert_equal(a, predict(panel, 1060, m, coef))
+
+
+def test_missing(panel):
+    with pytest.raises(ValueError):
+        design(panel, 1190)
+    with pytest.raises(ValueError):
+        predict(panel, 8, MODELS[0])
+    panel[0][:, 1000] = np.nan
+    p = predict(panel, 1000, MODELS[0])
+    assert score(panel, 1000, p, 4, 1027) is None
+    with pytest.raises(ValueError):
+        score(panel, 1000, p, 4, 1028)
+
+
+def test_metrics():
+    a = np.array([0, 2])
+    m = metrics(a, np.array([1, 2]), 0)
+    assert m["wape"] == m["bias"] == m["mae"] == m["coverage"] == 0.5
+    assert metrics(a * 0, a, 0)["wape"] is None
+    assert distance(a, a[::-1]) == 0 and distance(a, a + 2) == 2
+
+
+def test_inventory():
+    a = np.array([[2, 5], [0, 0]])
+    s = simulate(a, a * 0, np.zeros(2), lead=2, cover=np.array([3, 2]))
+    assert s["lost"] == 4 and s["ending"] == 2 and s["stockouts"] == 1
+    assert s["cost"] == pytest.approx(12.25)
+    assert simulate(a * 0, a, np.zeros(2))["fill"] is None

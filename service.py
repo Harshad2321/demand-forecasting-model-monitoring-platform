@@ -1,11 +1,14 @@
 """Filtered projections over a fixed forecast vintage."""
 
+from functools import lru_cache
+
 import numpy as np
+
 from data import day
 from forecast import metrics
 from inventory import simulate
-from registry import resolve
 from pipeline import TEST
+from registry import load, resolve
 
 
 def catalog(db):
@@ -61,9 +64,20 @@ def catalog(db):
     )
 
 
-def view(
-    db,
-    version=None,
+def view(db, version=None, **kwargs):
+    v, _, _ = resolve(db, version)
+    path, sha, idx = db.execute(
+        "select path,sha,idx from models where version=?", (v,)
+    ).fetchone()
+    return projection(path, sha, idx, v, **kwargs)
+
+
+@lru_cache(maxsize=96)
+def projection(
+    path,
+    sha,
+    idx,
+    v,
     item=None,
     store=None,
     category=None,
@@ -76,7 +90,8 @@ def view(
     shortage=3,
     asof=28,
 ):
-    v, d, m = resolve(db, version)
+    d = load(path, sha)
+    m = d["models"][idx]
     mask = [
         i
         for i, key in enumerate(d["keys"])
@@ -86,22 +101,22 @@ def view(
     ]
     if not mask:
         raise LookupError("No matching store-product series")
-    hist = np.array(d["history"])[mask]
-    a = np.array(d["observed"])[mask, :horizon]
+    hist = np.asarray(d["history"])[mask]
+    a = np.asarray(d["observed"])[mask, :horizon]
     opening = np.ceil(hist[:, -28:].mean(1) * cover)
     lead = min(lead, horizon)
 
     def arrays(model):
-        return np.array(model["forecast"])[mask, :horizon], np.array(model["width"])[
-            mask, None
-        ]
+        return np.asarray(model["forecast"])[mask, :horizon], np.asarray(
+            model["width"]
+        )[mask, None]
 
     p, w = arrays(m)
     total = p.sum(0)
     width = (
         float(
             np.quantile(
-                abs(np.array(m["residuals"])[mask].sum(0)), 0.9, method="higher"
+                abs(np.asarray(m["residuals"])[mask].sum(0)), 0.9, method="higher"
             )
         )
         if len(mask) > 1
@@ -147,6 +162,15 @@ def view(
         metrics=evaluate(a, p, w),
         aggregate=evaluate(a.sum(0), total, width),
         rows=rows,
+        weeks=[
+            metrics(a[:, i : min(i + 7, n)], p[:, i : min(i + 7, n)], w)
+            for i in range(0, n, 7)
+        ],
+        stores={
+            store_id: evaluate(a[mask_store], p[mask_store], w[mask_store])
+            for store_id in sorted({r["key"][1] for r in rows})
+            if (mask_store := [r["key"][1] == store_id for r in rows])
+        },
         scenario=scenario,
         baseline=policy(d["models"][0]),
         lead=lead,

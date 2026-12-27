@@ -1,14 +1,24 @@
 """Rebuild a versioned forecast release. Each run is isolated until atomic publication."""
 
+import gzip
+import hashlib
+import json
+import os
+import platform
+import sys
+import time
+import traceback
+import uuid
 from pathlib import Path
-import time, json, gzip, hashlib, platform, sys, traceback, os, uuid
-import numpy as np
-from data import ingest, SHA, day, digest
-from forecast import MODELS, H, fit, predict, metrics, calibrate, segments, score
-from monitor import replay
-from inventory import simulate
 
-ROOT = Path(os.environ.get("LEDGER_HOME", "runtime/v1"))
+import numpy as np
+
+from data import SHA, day, digest, ingest
+from forecast import MODELS, H, calibrate, fit, metrics, predict, score, segments
+from inventory import simulate
+from monitor import replay
+
+ROOT = Path(os.environ.get("LEDGER_HOME", "runtime/v2"))
 TEST = 1913
 
 
@@ -122,9 +132,9 @@ def run(panel, penalties=(10, 1000)):
     )
 
 
-def build(target, penalties=(10, 1000)):
+def build(target, penalties=(10, 1000), panel=None):
     start = time.perf_counter()
-    panel = ingest()
+    panel = panel or ingest(Path(os.getenv("M5_PATH", "m5.zip")))
     load = time.perf_counter() - start
     data = run(panel, penalties)
     data.update(
@@ -132,7 +142,12 @@ def build(target, penalties=(10, 1000)):
         seconds=time.perf_counter() - start,
         python=platform.python_version(),
         numpy=np.__version__,
-        code={f.name: digest(f) for f in Path(".").glob("*.py")},
+        code={
+            f.name: digest(f)
+            for f in sorted(Path(".").glob("*.py"))
+            if f.name
+            in {"pipeline.py", "monitor.py", "data.py", "forecast.py", "inventory.py"}
+        },
         config={
             "penalties": penalties,
             "fit_end": 1633,
