@@ -9,6 +9,14 @@ An independent retail ML case study. A planner must decide which orders to place
 
 ![Tallyline demand overview with historical sales and a calibrated forecast band](docs/overview.png)
 
+### What changed after the engineering audit
+
+[Audit findings and evidence](docs/audit.md) · [Independent check protocol](docs/protocol.md) · [Replenishment desk](docs/inventory.png) · [Product drawer](docs/review.png)
+
+Choose a forecast date and play through the actuals. Click a heatmap cell to isolate a store and category. Open an inventory gap, adjust a draft quantity and record the reason. Switch the ledger to **With draft** to compare projected shortages and simulated costs. Export the reviewed plan or undo the edit. Changes remain local to your browser.
+
+The follow-up study compared two additional research methods. Top-down allocation reduced WAPE from 39.01% to 38.44% against Weekday 56 on **May 23 – June 19, 2016**, with weaker interval coverage. These are independent research results, separate from the six registered recipes and the original test below.
+
 ### Run the bundled release
 
 ```sh
@@ -17,7 +25,7 @@ cd demand-forecasting-model-monitoring-platform
 docker compose up --build -d --wait
 ```
 
-Open [Tallyline](http://127.0.0.1:8765), [API docs](http://127.0.0.1:8765/docs) or [readiness](http://127.0.0.1:8765/ready). The dashboard uses an included, checksummed, precomputed research release. The **April 24, 2016** origin is fixed. All dates, forecasts and realized outcomes refer to historical M5 sales. No account, archive download or model fitting is needed for browsing. Registry changes are disabled until you configure an operator key in the [runbook](docs/operations.md).
+Open [Tallyline](http://127.0.0.1:8765), [API docs](http://127.0.0.1:8765/docs) or [readiness](http://127.0.0.1:8765/ready). The dashboard uses an included, checksummed, precomputed research release. The default issue is **April 24, 2016**. Use the date picker to compare four earlier validation issues. All dates, forecasts and realized outcomes refer to historical M5 sales. No account, archive download or model fitting is needed for browsing. Registry changes are disabled until you configure an operator key in the [runbook](docs/operations.md).
 
 ### Reproduce locally with Python 3.12
 
@@ -28,11 +36,13 @@ python -m pip install -r requirements-dev.txt
 python data.py
 python pipeline.py
 python replay.py
+python research.py
+python confirmation.py
 python -m pytest -q
 python -m uvicorn app:app --port 8765
 ```
 
-Stop Compose first with `docker compose down` if reusing its port. The first data command downloads and verifies the [M5 research archive](https://github.com/Nixtla/m5-forecasts/tree/main/datasets). Review [source terms and restrictions](docs/research.md) before use. The CLI writes separate experiments under `runtime/v2`. The API retraining action also registers them. Neither replaces the packaged artifact.
+Stop Compose first with `docker compose down` if reusing its port. The first data command downloads and verifies the [M5 research archive](https://github.com/Nixtla/m5-forecasts/tree/main/datasets). Review [source terms and restrictions](docs/research.md) before use. The CLI writes separate experiments under `runtime/v3`. The API retraining action also registers them. Neither replaces the packaged artifact.
 
 ### What to explore
 
@@ -40,7 +50,7 @@ Stop Compose first with `docker compose down` if reusing its port. The first dat
 |---|---|---|---|
 | Demand overview | How does the forecast compare to actual units? | [View](docs/overview.png) | [View](docs/overview-mobile.png) |
 | Forecast explorer | Which stores or horizon weeks have the largest misses? | [View](docs/explorer.png) | [View](docs/explorer-mobile.png) |
-| Inventory lab | Who runs short when buffer or cycle length changes? | [View](docs/inventory.png) | [View](docs/inventory-mobile.png) |
+| Inventory planning | Who runs short when buffer or cycle length changes? | [View](docs/inventory.png) | [View](docs/inventory-mobile.png) |
 | Model registry | Why did the most accurate validation model fail? | [View](docs/registry.png) | [View](docs/registry-mobile.png) |
 | Monitoring | Is rising error accompanied by distribution shifts? | [View](docs/monitoring.png) | [View](docs/monitoring-mobile.png) |
 | Data & system | Which snapshot, timings and job outcomes apply? | [View](docs/system.png) | [View](docs/system-mobile.png) |
@@ -73,7 +83,7 @@ flowchart LR
   H -->|Offline trigger| C
 ```
 
-The API resolves routing on every request. A bounded cache reuses projections per version and filter set. A local benchmark measured **8.10 ms** median for repeated 300-series requests at one client versus **15.37 ms** with projection caching disabled. These in-process results exclude network time. The verification suite includes 29 Python tests, six workspaces at two viewport sizes and a separate lifecycle drill.
+The API resolves routing on every request. A bounded cache reuses projections per version and filter set. A local benchmark measured **5.01 ms** median for repeated 300-series requests at one client versus **24.67 ms** with projection caching disabled. These in-process results exclude network time. The verification suite includes 50 Python tests, six workspaces at two viewport sizes and a separate lifecycle drill.
 
 ### Project guide
 
@@ -86,4 +96,4 @@ The API resolves routing on every request. A bounded cache reuses projections pe
 
 ### Boundaries
 
-The cohort favors established products. Observed unit sales can be constrained by availability. Price plans, inventory, purchase orders and reliable closure signals are absent from the model. Historical batches do not produce today's replenishment orders. Keep this study private pending a separate rights review. A live rollout would need point-in-time ingestion, multiple untouched test seasons, independent approvers, durable monitoring, a supply feed and a prospective pilot.
+The cohort favors established products. Observed unit sales can be constrained by availability. Price plans, inventory, purchase orders and reliable closure signals are absent from the model. Historical batches do not produce today's replenishment orders. Keep this study private pending a separate rights review. A live rollout would need point-in-time ingestion, additional untouched test seasons, independent approvers, durable monitoring, a supply feed and a prospective pilot.

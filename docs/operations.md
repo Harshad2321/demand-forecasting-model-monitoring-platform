@@ -22,7 +22,7 @@ flowchart TD
   L -->|Authenticated retraining| F
 ```
 
-`app.py` owns HTTP validation, authentication, job control and process counters. `web/` contains the same-origin application with SVG charts. There is no online model inference or browser-side refitting. Every displayed prediction is a slice of a precomputed batch. A 96-entry projection cache is keyed by path, checksum, recipe index, version and controls after routing is resolved. The release cache holds three decompressed bundles. One process serves the local deployment.
+`app.py` owns HTTP validation, authentication, job control and process counters. `web/` contains the same-origin application with SVG charts. There is no online model inference or browser-side refitting. Every displayed prediction is a slice of a precomputed batch. A 96-entry projection cache is keyed by path, checksum, recipe index, version and controls after routing is resolved. The release cache holds three decompressed bundles and checks file metadata before reuse. One process serves the local deployment.
 
 **Why this stack.** NumPy broadcasting makes one direct forecast over all series cheap. ZIP streaming and an in-memory panel avoid an extra warehouse for a fixed archive. A Python entry point makes a bounded dependency graph inspectable. Airflow or Dagster would help with multiple sources, partition backfills and distributed retries. A custom SQLite registry plus immutable files keeps runs queryable without MLflow infrastructure. The trade-off is single-host coordination, limited concurrent writes, local retention and no independent identity provider. Adopt an external registry, object storage and an event ledger before sharing across hosts.
 
@@ -87,7 +87,7 @@ $env:TALLY_KEY = Read-Host "Local operator key" -MaskInput
 docker compose up -d --build --wait
 ```
 
-Enter the same key in the action dialog. For a Python server set the environment variable in its shell before launching Uvicorn. No default operator password exists. A single shared operator identity is appropriate only for this local review. Recreate the container after changing or removing the variable. Avoid logging the key or storing it in Git. Use TLS and individual authenticated roles before serving over a network.
+Enter the same key in the action dialog. For a Python server set the environment variable in its shell before launching Uvicorn. No default operator password exists. The single shared key is a local demonstration option. Split roles are documented below. Recreate the container after changing or removing the variable. Avoid logging the key or storing it in Git. Use TLS and individual authenticated roles before serving over a network.
 
 | Route | Semantics |
 |---|---|
@@ -120,3 +120,23 @@ The service retrain command performs a synchronous batch in a worker thread, com
 | Database loss | Stop the service, restore the SQLite file and matching release files as one snapshot. A new empty state bootstraps the demo only and cannot recover audit history |
 
 For backup stop Compose, snapshot the named state volume and retain the exact Git revision with packaged release. Restore to an isolated instance first. Use `docker compose logs platform` for errors, `docker compose ps` for health and `docker compose down` to stop while preserving state. Do not overwrite the packaged release referenced by an existing registry.
+
+## Release 3 upgrade
+
+The new demo contains four sets of validation predictions and a final set of test predictions. Materialized outcomes are served by store-item key, issue day, version and lead. A validation-vintage chart displays historic forecasts of the selected recipe. The eventual champion label describes the present routing decision. This does not imply the eventual winner was known on earlier dates.
+
+- Use `GET /api/catalog` for origin IDs 1801, 1829, 1857, 1885 and 1913. Add `origin=1801&asof=7` to forecast requests for one week of actuals after the first issue. Prior comparison blocks must predate the requested origin. The time slider controls the forecast view. Catalog, monitoring and research reports have their own time scopes.
+- `GET /api/monitor?version=demo-3&origin=1913&asof=7` computes daily residuals, interval scores, state metrics and numeric distances using only the first seven days of each comparison window. The reference histogram averages six calibration counts. Distances compare actual-minus-predicted errors to each historical block separately. These diagnostics do not infer drift from a single crossing.
+- `GET /api/study` exposes the two frozen research reports. `GET /api/health` includes process counters. `/ready` returns 503 on a damaged routed release.
+- UI promotion and rollback carry `expected` with the last seen champion ID. The service returns 409 when another decision moved the route. API clients should send this field. New bundles undergo independent recomputation of validation, fold, regional, interval and holdout evidence. Holdout reporting is checked for consistency and is excluded from the selection score.
+- The locally bundled [Inter font](https://fontsource.org/fonts/inter/about) is distributed with its [OFL](../web/Inter-LICENSE.txt). Browsing does not require a font CDN.
+
+### Roles and deployment
+
+Set both `TALLY_TRAIN_KEY` and `TALLY_APPROVE_KEY` to distinct secrets of at least 16 characters to enable split roles. In this configuration TALLY_KEY cannot authorize any operation. A partial or duplicate pair fails closed. Trainer can retrain and acknowledge incidents. Approver can promote, retire, roll back and acknowledge. The audit identifies the role. Use separate named identities for real organizational accountability.
+
+Compose now mounts control state at `/app/state/v3`. The local default is `runtime/v3`. Previous v2 files stay untouched. Do not copy the older registry over v3, since its artifacts lack historical evidence. Archive older files and their matching revision for historical access. Start the current version with `docker compose up --build -d --wait`. To reproduce the old environment, restore its revision, packaged files and v2 database together in a separate instance.
+
+### Draft inventory workflow
+
+The planner sees an unevaluated proposal even at day zero. Realized costs and lost quantities remain hidden until the cycle ends. Each draft quantity is a whole number from 0 to 999999. The reason is selected from a fixed list. Browser local storage is scoped by bundle digest, recipe version, issue date, product, store, effective cycle, cover, buffer and cost assumptions. Plans are device-local and can be removed with Undo review. Do not enter sensitive data. The export includes all filtered series and clearly distinguishes reviewed and pending lines. The draft never changes a model or places a real order. Switching back to the original assumptions restores the corresponding saved draft.

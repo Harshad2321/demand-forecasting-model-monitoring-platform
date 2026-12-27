@@ -2,7 +2,7 @@
 
 **Recommendation for the planning director**
 
-Pilot Weekday 56 in shadow mode on established food lines. Keep planners responsible for purchase orders. Defer automation for intermittent products and investigate WI_1 and CA_4 before expanding. Measure the number of affected locations alongside units served.
+Pilot Weekday 56 alongside the top-down research challenger in shadow mode on established food lines. Keep planners responsible for purchase orders. Defer automation for intermittent products and investigate WI_1 and CA_4 before expanding. Measure the number of affected locations alongside units served.
 
 ### What the study answers
 
@@ -43,7 +43,7 @@ At buffer 0.5 the modeled difference was **$472.90** for one cycle. Carrying cos
 ### Implementation plan
 
 1. **Data readiness.** The data steward reconciles stock ledgers, sales, closures, backorders, transfers and promotion publication timestamps. Require a traceable as-of snapshot before forecasting.
-2. **Shadow operation.** Demand planning compares current practice and challengers on multiple holidays and quiet periods. Review high-value exceptions, sparse lines and bias by location. Add a two-part demand model or Croston-style benchmark for sparse lines.
+2. **Shadow operation.** Demand planning compares current practice and challengers on multiple holidays and quiet periods. Review high-value exceptions, sparse lines and bias by location. Evaluate a two-part model against the audited SBA benchmark for sparse lines.
 3. **Controlled pilot.** Finance replaces assumed costs. Operations simulates multi-cycle replenishment with lead times, pack sizes, capacity and expiry. Test across matched store groups with spillover checks. Agree on service, inventory and guardrail criteria before the pilot.
 4. **Scale decision.** Independent reviewers approve a release after shadow tests, restoration rehearsal and signed lineage. Expand only if service improvements persist after controlling for mix and uncertainty. Revert if protected segments deteriorate.
 
@@ -52,6 +52,6 @@ At buffer 0.5 the modeled difference was **$472.90** for one cycle. Carrying cos
 | Sales censored by stockouts | Demand learned too low | Join availability and estimate missed sales under explicit assumptions |
 | One test season and selected cohort | Inflated generalization | Repeat across seasonal blocks and a random sample of items |
 | Missing or revised plans | Temporal leakage | Persist publication timestamps and withhold late revisions |
-| Shared operator credential | Limited accountability | Named roles, two-person approval and external audit sink |
+| Role-level credentials | Limited accountability | Named roles, two-person approval and external audit sink |
 | Single host | Recovery depends on backups | Versioned object storage, database replication and recovery drills |
 | Data rights unresolved for distribution | Inappropriate reuse | Keep private and clear rights or replace demo data before public release |

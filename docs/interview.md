@@ -46,7 +46,7 @@ I tag histories with more than half recent days at zero and score them separatel
 
 **Can hierarchy improve forecasts?**
 
-Bottom-up addition guarantees numerical consistency, yet local noise may cancel at an aggregate. Independently forecasting categories and reconciling with an estimated error covariance could improve some levels. The study does not establish that reconciliation would win.
+Bottom-up addition guarantees numerical consistency, yet local noise may cancel at an aggregate. Independently forecasting categories and reconciling with an estimated error covariance could improve some levels. A subsequent top-down allocation check produced 38.44% WAPE versus 39.01% for the local model on the next month, with lower interval coverage. Covariance-based reconciliation remains untested.
 
 ## Evaluation and uncertainty
 
@@ -94,7 +94,7 @@ An immediate write transaction reads the current route and rechecks metrics. A s
 
 **What prevents unsafe promotion?**
 
-Only an authenticated operator can request a deployment. The server checks finite summaries, complete folds, matching scope, lower WAPE, regional error, bias and calibration. It computes decisions from locally registered artifacts. This assumes trusted storage. Independent signatures and approvers are still missing.
+Only an authenticated operator or approver can request a deployment. The server checks finite summaries, complete folds, matching scope, lower WAPE, regional error, bias and calibration. It computes decisions from locally registered artifacts. Release 3 also recomputes metrics from issue-level evidence before registration. This assumes trusted storage. Independent signatures and approvers are still missing.
 
 **Can a rollback be reversed?**
 

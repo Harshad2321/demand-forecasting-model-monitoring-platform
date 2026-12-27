@@ -21,7 +21,7 @@ Use the line closest to the role. Keep the independent project label and avoid s
 | MLOps Engineer | Implemented versioned releases, drift monitoring and transactional routing, verifying challenger rejection, promotion and rollback in a six-window historical replay. |
 | Data Scientist | Identified a validation bias breach in the lowest-WAPE candidate and quantified the gap between high-volume and intermittent series using segmented backtests. |
 | Data Engineer | Converted 30,490 source series into a checksum-pinned panel of 582,300 daily observations with hierarchy, calendar and missing-value checks. |
-| Software Development Engineer | Reduced median repeated full-panel retrieval from 15.37 to 8.10 ms in an in-process single-client benchmark by caching version-specific projections behind FastAPI. |
+| Software Development Engineer | Reduced median repeated full-panel retrieval from 24.67 to 5.01 ms in an in-process single-client benchmark by caching version-specific projections behind FastAPI. |
 | Technology Consultant | Modeled six replenishment scenarios and identified a trade-off of 107 fewer unmet units against 11 additional shortage-affected pairs under a simulated seven-day policy. |
 | Data Analyst | Built six interactive retail workspaces with SKU drill-downs, revealing 25.66% food WAPE versus 87.38% for hobbies on held-out M5 sales. |
 
@@ -29,11 +29,11 @@ Use the line closest to the role. Keep the independent project label and avoid s
 
 **0:00–0:40 · The planning question.** Open Demand overview. Point out the April 24 origin and distinguish historical outcomes from the forecast. Hover over a weekend. Explain why the aggregate band differs from individual intervals.
 
-**0:40–1:20 · The failure hidden by totals.** Open Forecast explorer. Compare aggregate and bottom-level WAPE, inspect WI_1 and select a product. Compare the weekly baseline by version. Explain how a zero denominator is handled. Reset.
+**0:40–1:20 · The failure hidden by totals.** Open Forecast explorer. Compare aggregate and bottom-level WAPE, inspect WI_1 and select a product. Compare the weekly baseline by version. Explain how a zero denominator is handled. Show the separate June forward check on the Models page. Reset.
 
-**1:20–2:00 · Operations.** Open Inventory lab. Read default fill, shortage count and modeled cost. Change the safety multiplier to one. Explain the carrying-cost trade-off, immediate receipt assumption and missing warehouse constraints.
+**1:20–2:00 · Operations.** Open Inventory planning. Inspect an approaching shortfall, edit the proposed quantity, choose a reason and save. Switch to With draft to compare the impact, then undo the review. Explain the carrying-cost trade-off, immediate receipt assumption and missing warehouse constraints.
 
-**2:00–2:40 · Monitoring.** Open Monitoring. Trace the six rising WAPE windows and the single-window thresholds. Identify holiday confounding. Describe why this is an investigation trigger. Run `python replay.py` in a prepared terminal with the archive cached.
+**2:00–2:40 · Monitoring.** Open Monitoring. Compare two release-specific residual distributions, then trace the six rising baseline WAPE windows and the single-window thresholds. Identify holiday confounding. Describe why this is an investigation trigger. Run `python replay.py` in a prepared terminal with the archive cached.
 
 **2:40–3:35 · Release control.** Show the registry bias rejection and trial output. In an isolated, operator-enabled demo roll back to demo-1, try promoting Last value and inspect the rejection. Promote demo-3 again. Return to the overview to verify service routing. In read-only mode show the terminal's trial audit instead.
 
